@@ -267,3 +267,24 @@ CREATE INDEX idx_pois_city ON pois (city_id);
 --   cities/pois  → SELECT for all authenticated users
 --   system_state → SELECT for all, INSERT/UPDATE via service role only
 -- =============================================================
+
+-- =============================================================
+-- TRAVEL PROFILES
+-- Device-ID based user preferences (no auth required).
+-- Identifies users via a UUID stored in browser localStorage.
+-- =============================================================
+
+create table if not exists travel_profiles (
+  device_id    uuid         primary key,
+  full_name    text         not null,
+  travel_style text         not null check (travel_style in ('budget', 'balanced', 'premium')),
+  created_at   timestamptz  default now()
+);
+
+-- Allow anonymous (no-auth) reads and writes
+alter table travel_profiles enable row level security;
+
+create policy "Public upsert travel_profiles"
+  on travel_profiles for all
+  using (true)
+  with check (true);
