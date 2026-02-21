@@ -7,6 +7,10 @@ const { authMiddleware } = require('../middleware/auth.middleware');
 // POST /api/itinerary          — create new itinerary
 // PUT  /api/itinerary/:id      — update itinerary
 
+// Specific string routes must come BEFORE /:id to avoid Express treating 'generate-plan' as an id
+router.post('/generate-plan', itineraryController.generatePlanHandler);
+router.get('/city-data/:city', itineraryController.getCityDataHandler);
+
 router.get('/:id', authMiddleware, itineraryController.getItinerary);
 router.post('/', authMiddleware, itineraryController.createItinerary);
 router.put('/:id', authMiddleware, itineraryController.updateItinerary);

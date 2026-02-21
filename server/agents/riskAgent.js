@@ -9,89 +9,158 @@
 //                       (mocked / optional — safe when absent)
 //
 // Output:
-//   { activityId: string, pDisruption: number (0–1), factors: string[] }
+//   {
+//     activityId:   string,
+//     pDisruption:  number (0–1),
+//     factors:      string[],       // human-readable sub-risk explanations
+//     components:   object,         // individual risk values for breakdown UI
+//     explanation:  string          // one combined paragraph
+//   }
 //
-// Model:
-//   Base risk: 0.05
-//   + weather  : rain → +0.30 | storm → +0.50 | cloudy → +0.10
-//   + traffic  : heavy → +0.20 | moderate → +0.10
-//   + crowd    : peak hours (12–14 or 18–20) → +0.15
-//   → capped at 1.0
+// Formula (Architect spec):
+//   P(disruption) = 0.30 × WeatherRisk
+//                 + 0.25 × TransitRisk
+//                 + 0.20 × CrowdRisk
+//                 + 0.15 × BacktrackingPenalty
+//                 + 0.10 × FatigueLoad
 // ============================================================
 
-/**
- * Parse "HH:MM" or ISO 8601 to hour number.
- * @param {string} timeStr
- * @returns {number} hour (0–23) or -1 if unparseable
- */
-function parseHour(timeStr) {
-  if (!timeStr) return -1;
-  // ISO 8601: "2024-03-15T14:30:00Z"
-  if (timeStr.includes('T')) {
-    return new Date(timeStr).getHours();
-  }
-  // "HH:MM"
-  const parts = timeStr.split(':');
-  if (parts.length >= 2) return parseInt(parts[0], 10);
-  return -1;
-}
+const {
+  calcWeatherRisk,
+  calcTransitRisk,
+  calcCrowdRisk,
+  calcBacktrackingPenalty,
+  wrapFatigueLoad,
+  clamp,
+} = require('../utils/riskFormulas');
+
+// Architect-specified weights for P(disruption) composition
+const RISK_WEIGHTS = {
+  weather: 0.30,
+  transit: 0.25,
+  crowd: 0.20,
+  backtracking: 0.15,
+  fatigue: 0.10,
+};
 
 /**
  * Calculate disruption probability for a single activity.
+ *
  * @param {object} activity - The activity object from the itinerary
- * @param {object} context  - Environmental context (weather, traffic, timeOfDay)
- * @returns {{ activityId: string, pDisruption: number, factors: string[] }}
+ *   Expected fields: id, name, type, durationMin, slackMinutes, weight
+ *
+ * @param {object} context  - Environmental context signals
+ *   Expected fields (all optional — missing → 0 risk with explanation note):
+ *     weatherSeverity    {number}  0–1
+ *     isWeatherSensitive {boolean}
+ *     actualDelayMin     {number}  minutes of current delay
+ *     expectedDurationMin{number}  nominal travel time in minutes
+ *     crowdLevel         {number}  0–1
+ *     isOutdoor          {boolean}
+ *     totalDetourMin     {number}  extra minutes from backtracking
+ *     tripBudgetMin      {number}  total trip time in minutes
+ *     fatigueLoad        {number}  0–1 from fatigueModel (pre-computed)
+ *
+ * @returns {{
+ *   activityId:  string,
+ *   pDisruption: number,
+ *   components:  object,
+ *   factors:     string[],
+ *   explanation: string
+ * }}
  */
 function calculateRisk(activity, context = {}) {
-  const factors = [];
-  let p = 0.05; // base disruption probability
+  // ---- Compute each sub-risk -----------------------------------
+  const weather = calcWeatherRisk(
+    context.weatherSeverity,
+    context.isWeatherSensitive ?? isWeatherSensitiveType(activity.type)
+  );
 
-  const weather = (context.weather || '').toLowerCase();
-  const traffic = (context.traffic || '').toLowerCase();
+  const transit = calcTransitRisk(
+    context.actualDelayMin,
+    context.expectedDurationMin ?? activity.durationMin
+  );
 
-  // ── Weather risk ──────────────────────────────────────────────
-  if (weather === 'storm') {
-    p += 0.50;
-    factors.push('severe_weather_storm');
-  } else if (weather === 'rain') {
-    p += 0.30;
-    factors.push('weather_rain');
-  } else if (weather === 'cloudy') {
-    p += 0.10;
-    factors.push('weather_cloudy');
-  }
+  const crowd = calcCrowdRisk(
+    context.crowdLevel,
+    context.isOutdoor ?? isOutdoorType(activity.type)
+  );
 
-  // ── Traffic / transit risk ────────────────────────────────────
-  if (traffic === 'heavy') {
-    p += 0.20;
-    factors.push('traffic_heavy');
-  } else if (traffic === 'moderate') {
-    p += 0.10;
-    factors.push('traffic_moderate');
-  }
+  const backtracking = calcBacktrackingPenalty(
+    context.totalDetourMin,
+    context.tripBudgetMin
+  );
 
-  // ── Crowd / peak-hour risk ────────────────────────────────────
-  const hour = parseHour(context.timeOfDay || activity.startTime);
-  if (hour !== -1 && ((hour >= 12 && hour < 14) || (hour >= 18 && hour < 20))) {
-    p += 0.15;
-    factors.push('crowd_peak_hours');
-  }
+  const fatigue = wrapFatigueLoad(context.fatigueLoad);
 
-  // ── Activity-specific risk boost ─────────────────────────────
-  // Outdoor activities are inherently more weather-sensitive
-  if (activity.outdoor === true && weather && weather !== 'clear') {
-    p += 0.10;
-    factors.push('outdoor_activity_weather_sensitive');
-  }
+  // ---- Weighted composite P(disruption) -----------------------
+  const pDisruption = clamp(
+    RISK_WEIGHTS.weather * weather.value +
+    RISK_WEIGHTS.transit * transit.value +
+    RISK_WEIGHTS.crowd * crowd.value +
+    RISK_WEIGHTS.backtracking * backtracking.value +
+    RISK_WEIGHTS.fatigue * fatigue.value
+  );
 
-  // Cap at 1.0
-  p = Math.min(1.0, Math.round(p * 100) / 100);
+  // ---- Collect sub-risk explanations --------------------------
+  const factors = [
+    `[Weather ×${RISK_WEIGHTS.weather}] ${weather.explanation}`,
+    `[Transit ×${RISK_WEIGHTS.transit}] ${transit.explanation}`,
+    `[Crowd ×${RISK_WEIGHTS.crowd}] ${crowd.explanation}`,
+    `[Route ×${RISK_WEIGHTS.backtracking}] ${backtracking.explanation}`,
+    `[Fatigue ×${RISK_WEIGHTS.fatigue}] ${fatigue.explanation}`,
+  ];
+
+  const pLabel = pDisruption >= 0.7 ? 'HIGH' : pDisruption >= 0.4 ? 'MODERATE' : 'LOW';
+  const explanation =
+    `Activity "${activity.name ?? activity.id}" — disruption probability: ` +
+    `${pLabel} (${(pDisruption * 100).toFixed(0)}%). ` +
+    `Largest contributor: ${topContributor(weather, transit, crowd, backtracking, fatigue, RISK_WEIGHTS)}.`;
 
   return {
     activityId: activity.id,
-    pDisruption: p,
+    pDisruption,
+    components: {
+      weatherRisk: weather.value,
+      transitRisk: transit.value,
+      crowdRisk: crowd.value,
+      backtrackingPenalty: backtracking.value,
+      fatigueLoad: fatigue.value,
+    },
     factors,
+    explanation,
   };
 }
 
-module.exports = { calculateRisk };
+// ---- Helpers ------------------------------------------------------
+
+/** Activity types that have elevated sensitivity to weather */
+const WEATHER_SENSITIVE_TYPES = new Set(['adventure', 'sightseeing', 'transport', 'flight']);
+
+function isWeatherSensitiveType(type) {
+  return type ? WEATHER_SENSITIVE_TYPES.has(type.toLowerCase()) : false;
+}
+
+/** Activity types that take place outdoors */
+const OUTDOOR_TYPES = new Set(['adventure', 'sightseeing', 'dining']); // assumes outdoor dining too
+
+function isOutdoorType(type) {
+  return type ? OUTDOOR_TYPES.has(type.toLowerCase()) : false;
+}
+
+/**
+ * Identify the sub-risk with the largest weighted contribution.
+ */
+function topContributor(weather, transit, crowd, backtracking, fatigue, weights) {
+  const entries = [
+    { name: 'Weather', value: weather.value * weights.weather },
+    { name: 'Transit', value: transit.value * weights.transit },
+    { name: 'Crowd', value: crowd.value * weights.crowd },
+    { name: 'Backtracking', value: backtracking.value * weights.backtracking },
+    { name: 'Fatigue', value: fatigue.value * weights.fatigue },
+  ];
+  const top = entries.reduce((best, e) => (e.value > best.value ? e : best), entries[0]);
+  return `${top.name} (${(top.value * 100).toFixed(0)}% contribution)`;
+}
+
+module.exports = { calculateRisk, RISK_WEIGHTS };

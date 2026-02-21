@@ -1,114 +1,194 @@
 // ============================================================
-// intentAgent.js — TRAVAULT Intent Parser Agent
-// ============================================================
-// Responsibility: Parse natural language / voice transcription
-//                 into a structured trip intent object.
-//
-// Input:
-//   transcript {string} — raw voice/text input from user
-//
-// Output:
-//   {
-//     city:         string | null,
-//     start_date:   string | null,  // ISO 8601 YYYY-MM-DD
-//     end_date:     string | null,  // ISO 8601 YYYY-MM-DD
-//     group_type:   string | null,  // 'solo' | 'friends' | 'family' | 'couple'
-//     travel_style: string | null,  // 'relaxed' | 'adventure' | 'cultural'
-//     confidence:   number          // 0–1, how complete the extraction is
-//   }
-//
-// Calls: Gemini API (google/generative-ai)
-// Called by: intent.controller.js
+// intentAgent.js — TRAVAULT Intent Parser (LLAMA3 LOCAL)
 // ============================================================
 
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const axios = require('axios');
+const tourismData = require('../data/destinations.json');
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const OLLAMA_URL = process.env.OLLAMA_URL;
+const MODEL_NAME = process.env.OLLAMA_MODEL || 'llama3';
 
-const SYSTEM_PROMPT = `You are an AI Intent Parser for a travel planning application named TRAVAULT.
+// ------------------------------------------------------------
+// MAIN FUNCTION
+// ------------------------------------------------------------
 
-Your task: Convert spoken user input into a structured trip intent.
-
-You must extract:
-- city: destination city in India (string or null)
-- start_date: ISO 8601 date YYYY-MM-DD (string or null)
-- end_date: ISO 8601 date YYYY-MM-DD (string or null)
-- group_type: one of "solo" | "friends" | "family" | "couple" (string or null)
-- travel_style: one of "relaxed" | "adventure" | "cultural" (string or null)
-
-Rules:
-- If information is missing, set the field to null
-- Do NOT hallucinate dates or cities
-- Output ONLY valid JSON — no explanation, no markdown, no code blocks
-- Current year is ${new Date().getFullYear()} — use it for relative dates like "next month"
-
-Output ONLY this JSON shape:
-{
-  "city": "...",
-  "start_date": "...",
-  "end_date": "...",
-  "group_type": "...",
-  "travel_style": "..."
-}`;
-
-/**
- * Parse natural language into a structured trip intent.
- * @param {string} transcript - Raw voice or text input
- * @returns {Promise<{city, start_date, end_date, group_type, travel_style, confidence}>}
- */
-async function parseIntent(transcript) {
+async function parseIntent(transcript, previousIntent = null) {
     if (!transcript || transcript.trim().length === 0) {
         return emptyIntent();
     }
 
     try {
-        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+        const prompt = buildPrompt(transcript, previousIntent);
 
-        const result = await model.generateContent([
-            { text: SYSTEM_PROMPT },
-            { text: `Parse this input: "${transcript}"` },
-        ]);
+        const response = await axios.post(OLLAMA_URL, {
+            model: MODEL_NAME,
+            prompt: prompt,
+            stream: false,
+            format: "json"
+        });
 
-        const raw = result.response.text().trim();
+        const parsed = response.data.response;
 
-        // Strip markdown code fences if model adds them despite instructions
-        const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-        const parsed = JSON.parse(cleaned);
+        const intent = typeof parsed === "string"
+            ? JSON.parse(parsed)
+            : parsed;
+
+        const merged = mergeIntent(intent, previousIntent);
+
+        validateSpots(merged);
 
         return {
-            city: parsed.city || null,
-            start_date: parsed.start_date || null,
-            end_date: parsed.end_date || null,
-            group_type: parsed.group_type || null,
-            travel_style: parsed.travel_style || null,
-            confidence: computeConfidence(parsed),
+            ...merged,
+            confidence: computeConfidence(merged)
         };
 
     } catch (err) {
-        console.error('[intentAgent] Parse failed:', err.message);
-        return { ...emptyIntent(), error: 'parse_failed' };
+        console.error('[intentAgent] Llama parse failed:', err.message);
+        const fallbackIntent = fallbackParse(transcript, previousIntent);
+        return {
+            ...fallbackIntent,
+            confidence: 0.3
+        };
     }
 }
 
-/**
- * Compute a simple confidence score based on how many fields were extracted.
- * @param {object} parsed
- * @returns {number} 0–1
- */
-function computeConfidence(parsed) {
-    const fields = ['city', 'start_date', 'end_date', 'group_type', 'travel_style'];
-    const filled = fields.filter((f) => parsed[f] !== null && parsed[f] !== undefined).length;
-    return Math.round((filled / fields.length) * 100) / 100;
+// ------------------------------------------------------------
+// BUILD PROMPT
+// ------------------------------------------------------------
+
+function buildPrompt(transcript, previousIntent) {
+    const todayISO = new Date().toISOString().split('T')[0];
+
+    return `
+You are TRAVAULT AI Travel Assistant.
+
+Today's Date: ${todayISO}
+
+Return ONLY valid JSON. No explanation.
+
+Structure:
+{
+  "origin": null,
+  "city": null,
+  "start_date": null,
+  "end_date": null,
+  "days": null,
+  "group_type": null,
+  "travel_style": null,
+  "pace": null,
+  "food_preference": null,
+  "preferred_spots": [],
+  "excluded_spots": [],
+  "positional_overrides": [],
+  "ai_comment": ""
 }
+
+Previous Intent:
+${previousIntent ? JSON.stringify(previousIntent) : "None"}
+
+New Request:
+"${transcript}"
+`;
+}
+
+// ------------------------------------------------------------
+// MERGE FUNCTION
+// ------------------------------------------------------------
+
+function mergeIntent(parsed, previousIntent) {
+    return {
+        origin: parsed.origin || previousIntent?.origin || null,
+        city: parsed.city || previousIntent?.city || null,
+        start_date: parsed.start_date || previousIntent?.start_date || null,
+        end_date: parsed.end_date || previousIntent?.end_date || null,
+        days: parsed.days || previousIntent?.days || null,
+        group_type: parsed.group_type || previousIntent?.group_type || null,
+        travel_style: parsed.travel_style || previousIntent?.travel_style || null,
+        pace: parsed.pace || previousIntent?.pace || null,
+        food_preference: parsed.food_preference || previousIntent?.food_preference || null,
+        preferred_spots: parsed.preferred_spots || [],
+        excluded_spots: parsed.excluded_spots || [],
+        positional_overrides: parsed.positional_overrides || [],
+        ai_comment: parsed.ai_comment || "I've updated your plan!"
+    };
+}
+
+// ------------------------------------------------------------
+// CONFIDENCE SCORING
+// ------------------------------------------------------------
+
+function computeConfidence(intent) {
+    let score = 0;
+    if (intent.city) score += 0.3;
+    if (intent.start_date && intent.end_date) score += 0.3;
+    if (intent.group_type) score += 0.1;
+    if (intent.travel_style) score += 0.1;
+    if (intent.origin) score += 0.1;
+    if (intent.preferred_spots.length > 0) score += 0.05;
+    if (intent.excluded_spots.length > 0) score += 0.05;
+
+    return Math.min(1, Math.round(score * 100) / 100);
+}
+
+// ------------------------------------------------------------
+// DATASET VALIDATION
+// ------------------------------------------------------------
+
+function validateSpots(intent) {
+    const allSpots = [];
+
+    Object.values(tourismData.India).forEach(state => {
+        state.major_cities.forEach(city => {
+            if (city.top_attractions) {
+                city.top_attractions.forEach(spot => {
+                    allSpots.push(spot.toLowerCase());
+                });
+            }
+        });
+    });
+
+    intent.preferred_spots = intent.preferred_spots.filter(
+        s => allSpots.includes(s.toLowerCase())
+    );
+
+    intent.excluded_spots = intent.excluded_spots.filter(
+        s => allSpots.includes(s.toLowerCase())
+    );
+}
+
+// ------------------------------------------------------------
+// FALLBACK
+// ------------------------------------------------------------
+
+function fallbackParse(transcript, previousIntent = null) {
+    return {
+        ...previousIntent,
+        ai_comment: "I've updated your plan!",
+        preferred_spots: [],
+        excluded_spots: []
+    };
+}
+
+// ------------------------------------------------------------
+// EMPTY
+// ------------------------------------------------------------
 
 function emptyIntent() {
     return {
+        origin: null,
         city: null,
         start_date: null,
         end_date: null,
+        days: null,
         group_type: null,
         travel_style: null,
-        confidence: 0,
+        pace: null,
+        food_preference: null,
+        preferred_spots: [],
+        excluded_spots: [],
+        positional_overrides: [],
+        ai_comment: '',
+        confidence: 0
     };
 }
 

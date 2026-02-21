@@ -8,7 +8,7 @@ interface Props {
     activeActIdx: number;                          // activities before this are done/locked
     onAccept: (proposal: AIProposal) => void;
     onReject: () => void;
-    onManualEdit: (orderedIds: number[]) => void;  // user defined order
+    onManualEdit: (orderedIds: string[]) => void;  // user defined order
 }
 
 const TYPE_COLOR: Record<string, string> = {

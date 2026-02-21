@@ -7,8 +7,8 @@ interface Props {
     activities: Activity[];
     activeIdx: number;
     rainMode: boolean;
-    disruptedIds?: Set<number>;
-    crowdReportedIds?: Set<number>;
+    disruptedIds?: Set<string>;
+    crowdReportedIds?: Set<string>;
     etaDriftMinutes?: number;
     versions?: ItineraryVersion[];
 }
@@ -38,7 +38,7 @@ export default function LiveTimeline({
     versions = [],
 }: Props) {
     // Which version changed this activity? (for version badge)
-    const versionedActivityId: number | null =
+    const versionedActivityId: string | null =
         versions.length > 1
             ? (versions[versions.length - 1].snapshot[0]?.id ?? null)
             : null;
@@ -94,8 +94,8 @@ export default function LiveTimeline({
                             <p className="lt-name">{act.name}</p>
                             {act.duration && <p className="lt-dur">{act.duration}</p>}
 
-                            {/* ETA drift label on active activity */}
-                            {isActive && etaDriftMinutes && etaDriftMinutes > 0 && (
+                            {/* ETA drift label — only show when drift > 0 */}
+                            {isActive && (etaDriftMinutes ?? 0) > 0 && (
                                 <p className="lt-drift-label">+{etaDriftMinutes} min ETA drift</p>
                             )}
 

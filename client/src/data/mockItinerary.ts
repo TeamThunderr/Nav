@@ -1,12 +1,14 @@
 // Shared mock-data types and generator for the planner
 export interface Activity {
-    id: number;
+    id: string;
     time: string;
     name: string;
     category: 'food' | 'attraction' | 'transit' | 'hotel';
     description: string;
     coords: [number, number]; // [lng, lat]
     duration: string; // e.g. "2 hrs"
+    nearby_food?: string[];
+    nearby_accommodation?: string[];
 }
 
 export interface Day {
@@ -116,7 +118,7 @@ export function generateItinerary(query: string, startDate?: string): { cityName
         return {
             label: `Day ${di + 1}`,
             date: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-            activities: acts.map((a, ai) => ({ ...a, id: di * 10 + ai + 1 })),
+            activities: acts.map((a, ai) => ({ ...a, id: `mock-${di}-${ai}-${Date.now()}` })),
         };
     });
 
