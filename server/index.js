@@ -1,5 +1,8 @@
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
+
 const express = require('express');
 const cors = require('cors');
+
 const itineraryRoutes = require('./routes/itinerary.routes');
 const reorderRoutes = require('./routes/reorder.routes');
 const simulationRoutes = require('./routes/simulation.routes');

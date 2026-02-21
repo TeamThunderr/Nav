@@ -1,0 +1,14 @@
+{
+    "typescript.tsdk": "client/node_modules/typescript/lib",
+    "typescript.enablePromptUseWorkspaceTsdk": true,
+    "eslint.workingDirectories": [
+        {
+            "directory": "client",
+            "changeProcessCWD": true
+        },
+        {
+            "directory": "server",
+            "changeProcessCWD": true
+        }
+    ]
+}
