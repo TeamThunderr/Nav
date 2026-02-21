@@ -3759,8 +3759,6 @@
   { "id": "agr_023", "name": "Jahangiri Mahal", "cluster": "AGR_C2", "category": "Heritage", "duration": 45, "energy": 0.4, "best_time": "Afternoon", "metro_access": "Agra Fort Station" },
   { "id": "agr_024", "name": "Sheesh Mahal", "cluster": "AGR_C2", "category": "Heritage", "duration": 30, "energy": 0.2, "best_time": "Afternoon", "metro_access": "Agra Fort Station" },
   { "id": "agr_025", "name": "TDI Mall", "cluster": "AGR_C1", "category": "Shopping", "duration": 90, "energy": 0.3, "best_time": "Evening", "metro_access": "N/A" },
-
-  /* --- JAIPUR: 25 POIs --- */
   { "id": "jai_001", "name": "Amer Fort", "cluster": "JAI_C2", "category": "Heritage", "duration": 210, "energy": 0.9, "best_time": "Morning", "transit": "Jeep/Elephant" },
   { "id": "jai_002", "name": "Hawa Mahal", "cluster": "JAI_C1", "category": "Landmark", "duration": 45, "energy": 0.4, "best_time": "Sunrise", "transit": "E-Rickshaw" },
   { "id": "jai_003", "name": "City Palace Jaipur", "cluster": "JAI_C1", "category": "Heritage", "duration": 120, "energy": 0.5, "best_time": "Morning", "transit": "Walking" },
