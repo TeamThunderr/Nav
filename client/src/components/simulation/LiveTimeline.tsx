@@ -7,8 +7,8 @@ interface Props {
     activities: Activity[];
     activeIdx: number;
     rainMode: boolean;
-    disruptedIds?: Set<number>;
-    crowdReportedIds?: Set<number>;
+    disruptedIds?: Set<string>;
+    crowdReportedIds?: Set<string>;
     etaDriftMinutes?: number;
     versions?: ItineraryVersion[];
 }
@@ -38,7 +38,7 @@ export default function LiveTimeline({
     versions = [],
 }: Props) {
     // Which version changed this activity? (for version badge)
-    const versionedActivityId: number | null =
+    const versionedActivityId: string | null =
         versions.length > 1
             ? (versions[versions.length - 1].snapshot[0]?.id ?? null)
             : null;

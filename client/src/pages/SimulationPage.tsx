@@ -6,15 +6,14 @@ import type {
     DisruptionEvent, AIProposal, ItineraryVersion,
     LateStartPayload, TransitDelayPayload, CrowdReportPayload,
 } from '../data/tripControl.types';
-import ResilienceGauge from '../components/simulation/ResilienceGauge';
+
 import LiveTimeline from '../components/simulation/LiveTimeline';
 import SimulationMap from '../components/simulation/SimulationMap';
 import AIProposalModal from '../components/simulation/AIProposalModal';
 import DisruptionPanel from '../components/simulation/DisruptionPanel';
 import VersionHistory from '../components/simulation/VersionHistory';
 
-const BASE_SCORE = 88;
-const DISRUPTED_SCORE = 74;
+
 const DAY2_DISRUPTED_IDXS = new Set([0, 2]);
 
 // ── Proposal Generator — deterministic, no AI call needed ────────────────────
@@ -176,19 +175,48 @@ export default function SimulationPage() {
     const { cityName, center, days } = useMemo(() => generateItinerary(query), [query]);
 
     const [activeDay] = useState(1);
-    const [activeActIdx] = useState(1);
-    const [score, setScore] = useState(BASE_SCORE);
-    const [recovering, setRecovering] = useState(false);
+    const [activeActIdx, setActiveActIdx] = useState(0);
     const [rainMode, setRainMode] = useState(false);
 
     // ── New adaptive state ───────────────────────────────────────────────────
     const [workingActivities, setWorkingActivities] = useState<Activity[]>([]);
     const [proposal, setProposal] = useState<AIProposal | null>(null);
     const [versions, setVersions] = useState<ItineraryVersion[]>([]);
-    const [crowdReportedIds, setCrowdReportedIds] = useState<Set<number>>(new Set());
+    const [crowdReportedIds, setCrowdReportedIds] = useState<Set<string>>(new Set());
     const [etaDriftMinutes, setEtaDriftMinutes] = useState<number>(0);
 
     const baseActivities = days[activeDay]?.activities ?? [];
+
+    // ── Real-time Journey tracking ──────────────────────────────────────────
+    useEffect(() => {
+        const calculateActiveIdx = () => {
+            const now = new Date();
+            const currentActs = workingActivities.length > 0 ? workingActivities : baseActivities;
+            if (currentActs.length === 0) return;
+
+            let bestIdx = 0;
+            for (let i = 0; i < currentActs.length; i++) {
+                const [time, modifier] = currentActs[i].time.split(' ');
+                let [hours, minutes] = time.split(':').map(Number);
+                if (modifier === 'PM' && hours < 12) hours += 12;
+                if (modifier === 'AM' && hours === 12) hours = 0;
+
+                const actTime = new Date();
+                actTime.setHours(hours, minutes, 0, 0);
+
+                if (now >= actTime) {
+                    bestIdx = i;
+                } else {
+                    break;
+                }
+            }
+            setActiveActIdx(bestIdx);
+        };
+
+        calculateActiveIdx();
+        const interval = setInterval(calculateActiveIdx, 30000); // update every 30s
+        return () => clearInterval(interval);
+    }, [workingActivities, baseActivities]);
 
     // Initialise workingActivities from mock data
     useEffect(() => {
@@ -200,29 +228,15 @@ export default function SimulationPage() {
     const currentActivities = workingActivities.length > 0 ? workingActivities : baseActivities;
 
     const disruptedIds = useMemo(() => {
-        const ids = new Set<number>();
+        const ids = new Set<string>();
         currentActivities.forEach((act, i) => { if (DAY2_DISRUPTED_IDXS.has(i)) ids.add(act.id); });
         return ids;
     }, [currentActivities]);
 
-    // ── Animate score ─────────────────────────────────────────────────────────
-    const animateScore = useCallback((from: number, to: number) => {
-        let s = from;
-        const step = () => {
-            s = to > s ? Math.min(s + 1, to) : Math.max(s - 1, to);
-            setScore(s);
-            if (s !== to) requestAnimationFrame(step);
-            else setRecovering(false);
-        };
-        setRecovering(true);
-        setTimeout(() => requestAnimationFrame(step), 100);
-    }, []);
+
 
     // ── Central disruption dispatcher ─────────────────────────────────────────
     const dispatchDisruption = useCallback((event: DisruptionEvent) => {
-        // Drop score immediately to show impact
-        setScore(DISRUPTED_SCORE);
-        setRecovering(false);
 
         if (event.type === 'transit_delay') {
             const p = event.payload as TransitDelayPayload;
@@ -242,8 +256,6 @@ export default function SimulationPage() {
         setRainMode(val);
         if (!val) {
             setProposal(null);
-            setScore(BASE_SCORE);
-            setRecovering(false);
         }
     }, []);
 
@@ -271,23 +283,20 @@ export default function SimulationPage() {
                 return next;
             });
         }
-        if (accepted.type === 'transit_delay') setEtaDriftMinutes(0);
-
         // Stamp new version
         const newVersion: ItineraryVersion = {
             version: versions.length + 2,
             acceptedAt: new Date().toISOString(),
             reason: accepted.reason.slice(0, 80),
-            resilienceScore: BASE_SCORE + (accepted.impact.resilienceDelta - 14),
+            resilienceScore: 90 + (accepted.impact.resilienceDelta - 14),
             disruptionType: accepted.type,
             snapshot: [...currentActivities],
         };
         setVersions(prev => [...prev, newVersion]);
 
-        // Animate score back up
-        animateScore(DISRUPTED_SCORE, BASE_SCORE);
+        if (accepted.type === 'transit_delay') setEtaDriftMinutes(0);
         if (accepted.type === 'weather') setRainMode(false);
-    }, [currentActivities, versions, animateScore]);
+    }, [currentActivities, versions]);
 
     // ── Human-in-the-loop: Reject ─────────────────────────────────────────────
     const handleReject = useCallback(() => {
@@ -295,8 +304,7 @@ export default function SimulationPage() {
         // Score stays at disrupted level — user chose to keep disruption
     }, []);
 
-    // ── Human-in-the-loop: Manual Edit ───────────────────────────────────────
-    const handleManualEdit = useCallback((orderedIds: number[]) => {
+    const handleManualEdit = useCallback((orderedIds: string[]) => {
         setProposal(null);
 
         const ordered = orderedIds
@@ -309,15 +317,12 @@ export default function SimulationPage() {
             version: versions.length + 2,
             acceptedAt: new Date().toISOString(),
             reason: 'Custom reorder by user',
-            resilienceScore: BASE_SCORE,
+            resilienceScore: 100,
             disruptionType: 'manual_edit',
             snapshot: [...ordered],
         };
         setVersions(prev => [...prev, newVersion]);
-
-        // Animate score to base
-        animateScore(DISRUPTED_SCORE, BASE_SCORE);
-    }, [currentActivities, versions, animateScore]);
+    }, [currentActivities, versions]);
 
     // ── Load judge disruptions from sessionStorage ────────────────────────────
     useEffect(() => {
@@ -370,9 +375,9 @@ export default function SimulationPage() {
                 {/* ── Sidebar ─────────────────────────────────────────── */}
                 <aside className="sim-sidebar">
 
-                    {/* Resilience Gauge */}
+                    {/* Stats Header */}
                     <div className="sim-gauge-card">
-                        <ResilienceGauge score={score} recovering={recovering} />
+
                         <div className="sim-stats-row">
                             <div className="sim-stat">
                                 <span className="sim-stat-val">{currentActivities.length}</span>

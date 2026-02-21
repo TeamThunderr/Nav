@@ -5,7 +5,7 @@
 const axios = require('axios');
 const tourismData = require('../data/destinations.json');
 
-const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434/api/generate';
+const OLLAMA_URL = process.env.OLLAMA_URL;
 const MODEL_NAME = process.env.OLLAMA_MODEL || 'llama3';
 
 // ------------------------------------------------------------
@@ -13,43 +13,43 @@ const MODEL_NAME = process.env.OLLAMA_MODEL || 'llama3';
 // ------------------------------------------------------------
 
 async function parseIntent(transcript, previousIntent = null) {
-  if (!transcript || transcript.trim().length === 0) {
-    return emptyIntent();
-  }
+    if (!transcript || transcript.trim().length === 0) {
+        return emptyIntent();
+    }
 
-  try {
-    const prompt = buildPrompt(transcript, previousIntent);
+    try {
+        const prompt = buildPrompt(transcript, previousIntent);
 
-    const response = await axios.post(OLLAMA_URL, {
-      model: MODEL_NAME,
-      prompt: prompt,
-      stream: false,
-      format: "json"
-    });
+        const response = await axios.post(OLLAMA_URL, {
+            model: MODEL_NAME,
+            prompt: prompt,
+            stream: false,
+            format: "json"
+        });
 
-    const parsed = response.data.response;
+        const parsed = response.data.response;
 
-    const intent = typeof parsed === "string"
-      ? JSON.parse(parsed)
-      : parsed;
+        const intent = typeof parsed === "string"
+            ? JSON.parse(parsed)
+            : parsed;
 
-    const merged = mergeIntent(intent, previousIntent);
+        const merged = mergeIntent(intent, previousIntent);
 
-    validateSpots(merged);
+        validateSpots(merged);
 
-    return {
-      ...merged,
-      confidence: computeConfidence(merged)
-    };
+        return {
+            ...merged,
+            confidence: computeConfidence(merged)
+        };
 
-  } catch (err) {
-    console.error('[intentAgent] Llama parse failed:', err.message);
-    const fallbackIntent = fallbackParse(transcript, previousIntent);
-    return {
-      ...fallbackIntent,
-      confidence: 0.3
-    };
-  }
+    } catch (err) {
+        console.error('[intentAgent] Llama parse failed:', err.message);
+        const fallbackIntent = fallbackParse(transcript, previousIntent);
+        return {
+            ...fallbackIntent,
+            confidence: 0.3
+        };
+    }
 }
 
 // ------------------------------------------------------------
@@ -57,9 +57,9 @@ async function parseIntent(transcript, previousIntent = null) {
 // ------------------------------------------------------------
 
 function buildPrompt(transcript, previousIntent) {
-  const todayISO = new Date().toISOString().split('T')[0];
+    const todayISO = new Date().toISOString().split('T')[0];
 
-  return `
+    return `
 You are TRAVAULT AI Travel Assistant.
 
 Today's Date: ${todayISO}
@@ -96,21 +96,21 @@ New Request:
 // ------------------------------------------------------------
 
 function mergeIntent(parsed, previousIntent) {
-  return {
-    origin: parsed.origin || previousIntent?.origin || null,
-    city: parsed.city || previousIntent?.city || null,
-    start_date: parsed.start_date || previousIntent?.start_date || null,
-    end_date: parsed.end_date || previousIntent?.end_date || null,
-    days: parsed.days || previousIntent?.days || null,
-    group_type: parsed.group_type || previousIntent?.group_type || null,
-    travel_style: parsed.travel_style || previousIntent?.travel_style || null,
-    pace: parsed.pace || previousIntent?.pace || null,
-    food_preference: parsed.food_preference || previousIntent?.food_preference || null,
-    preferred_spots: parsed.preferred_spots || [],
-    excluded_spots: parsed.excluded_spots || [],
-    positional_overrides: parsed.positional_overrides || [],
-    ai_comment: parsed.ai_comment || "I've updated your plan!"
-  };
+    return {
+        origin: parsed.origin || previousIntent?.origin || null,
+        city: parsed.city || previousIntent?.city || null,
+        start_date: parsed.start_date || previousIntent?.start_date || null,
+        end_date: parsed.end_date || previousIntent?.end_date || null,
+        days: parsed.days || previousIntent?.days || null,
+        group_type: parsed.group_type || previousIntent?.group_type || null,
+        travel_style: parsed.travel_style || previousIntent?.travel_style || null,
+        pace: parsed.pace || previousIntent?.pace || null,
+        food_preference: parsed.food_preference || previousIntent?.food_preference || null,
+        preferred_spots: parsed.preferred_spots || [],
+        excluded_spots: parsed.excluded_spots || [],
+        positional_overrides: parsed.positional_overrides || [],
+        ai_comment: parsed.ai_comment || "I've updated your plan!"
+    };
 }
 
 // ------------------------------------------------------------
@@ -118,16 +118,16 @@ function mergeIntent(parsed, previousIntent) {
 // ------------------------------------------------------------
 
 function computeConfidence(intent) {
-  let score = 0;
-  if (intent.city) score += 0.3;
-  if (intent.start_date && intent.end_date) score += 0.3;
-  if (intent.group_type) score += 0.1;
-  if (intent.travel_style) score += 0.1;
-  if (intent.origin) score += 0.1;
-  if (intent.preferred_spots.length > 0) score += 0.05;
-  if (intent.excluded_spots.length > 0) score += 0.05;
+    let score = 0;
+    if (intent.city) score += 0.3;
+    if (intent.start_date && intent.end_date) score += 0.3;
+    if (intent.group_type) score += 0.1;
+    if (intent.travel_style) score += 0.1;
+    if (intent.origin) score += 0.1;
+    if (intent.preferred_spots.length > 0) score += 0.05;
+    if (intent.excluded_spots.length > 0) score += 0.05;
 
-  return Math.min(1, Math.round(score * 100) / 100);
+    return Math.min(1, Math.round(score * 100) / 100);
 }
 
 // ------------------------------------------------------------
@@ -135,25 +135,25 @@ function computeConfidence(intent) {
 // ------------------------------------------------------------
 
 function validateSpots(intent) {
-  const allSpots = [];
+    const allSpots = [];
 
-  Object.values(tourismData.India).forEach(state => {
-    state.major_cities.forEach(city => {
-      if (city.top_attractions) {
-        city.top_attractions.forEach(spot => {
-          allSpots.push(spot.toLowerCase());
+    Object.values(tourismData.India).forEach(state => {
+        state.major_cities.forEach(city => {
+            if (city.top_attractions) {
+                city.top_attractions.forEach(spot => {
+                    allSpots.push(spot.toLowerCase());
+                });
+            }
         });
-      }
     });
-  });
 
-  intent.preferred_spots = intent.preferred_spots.filter(
-    s => allSpots.includes(s.toLowerCase())
-  );
+    intent.preferred_spots = intent.preferred_spots.filter(
+        s => allSpots.includes(s.toLowerCase())
+    );
 
-  intent.excluded_spots = intent.excluded_spots.filter(
-    s => allSpots.includes(s.toLowerCase())
-  );
+    intent.excluded_spots = intent.excluded_spots.filter(
+        s => allSpots.includes(s.toLowerCase())
+    );
 }
 
 // ------------------------------------------------------------
@@ -161,12 +161,12 @@ function validateSpots(intent) {
 // ------------------------------------------------------------
 
 function fallbackParse(transcript, previousIntent = null) {
-  return {
-    ...previousIntent,
-    ai_comment: "I've updated your plan!",
-    preferred_spots: [],
-    excluded_spots: []
-  };
+    return {
+        ...previousIntent,
+        ai_comment: "I've updated your plan!",
+        preferred_spots: [],
+        excluded_spots: []
+    };
 }
 
 // ------------------------------------------------------------
@@ -174,22 +174,22 @@ function fallbackParse(transcript, previousIntent = null) {
 // ------------------------------------------------------------
 
 function emptyIntent() {
-  return {
-    origin: null,
-    city: null,
-    start_date: null,
-    end_date: null,
-    days: null,
-    group_type: null,
-    travel_style: null,
-    pace: null,
-    food_preference: null,
-    preferred_spots: [],
-    excluded_spots: [],
-    positional_overrides: [],
-    ai_comment: '',
-    confidence: 0
-  };
+    return {
+        origin: null,
+        city: null,
+        start_date: null,
+        end_date: null,
+        days: null,
+        group_type: null,
+        travel_style: null,
+        pace: null,
+        food_preference: null,
+        preferred_spots: [],
+        excluded_spots: [],
+        positional_overrides: [],
+        ai_comment: '',
+        confidence: 0
+    };
 }
 
 module.exports = { parseIntent };
