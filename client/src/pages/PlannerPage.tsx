@@ -27,6 +27,7 @@ interface Activity {
 interface Day {
     label: string;
     date: string;
+    fullDate: string;
     activities: Activity[];
 }
 

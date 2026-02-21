@@ -24,6 +24,7 @@ export default function DisruptionPanel({
 }: Props) {
     // Only upcoming (pending) activities can be crowd-reported
     const pendingActivities = activities.slice(activeActIdx);
+    const firstActivityTime = activities[0]?.time ?? '09:00 AM';
     const [lateStart, setLateStart] = useState('09:45');
     const [transitDrift, setTransitDrift] = useState(25);
     const [crowdActId, setCrowdActId] = useState<string>(pendingActivities[0]?.id ?? '');
@@ -35,18 +36,27 @@ export default function DisruptionPanel({
 
     const fireLateStart = () => {
         const [h, m] = lateStart.split(':').map(Number);
-        const planned = 9 * 60;
-        const actual = h * 60 + m;
-        const delayMins = Math.max(0, actual - planned);
+
+        // Use the actual scheduled start of the first activity
+        const [schedTime, schedMod] = firstActivityTime.split(' ');
+        let [schedH, schedM] = schedTime.split(':').map(Number);
+        if (schedMod === 'PM' && schedH < 12) schedH += 12;
+        if (schedMod === 'AM' && schedH === 12) schedH = 0;
+
+        const plannedMins = schedH * 60 + schedM;
+        const actualMins = h * 60 + m;
+        const delayMins = Math.max(0, actualMins - plannedMins);
+
         onDisruption({
             id: makeId(), type: 'late_start', timestamp: nowISO(),
-            payload: { plannedStart: '09:00', actualStart: lateStart, delayMins },
+            payload: { plannedStart: firstActivityTime, actualStart: lateStart, delayMins },
         });
         setShowLateForm(false);
     };
 
     const fireTransitDelay = () => {
-        const affectedFromId = activities[1]?.id ?? activities[0]?.id ?? '';
+        // Target the NEXT upcoming activity
+        const affectedFromId = pendingActivities[0]?.id ?? activities[0]?.id ?? '';
         onDisruption({
             id: makeId(), type: 'transit_delay', timestamp: nowISO(),
             payload: { etaDriftMins: transitDrift, affectedFromId },
@@ -66,11 +76,16 @@ export default function DisruptionPanel({
         const newVal = !rainMode;
         onRainToggle(newVal);
         if (newVal) {
+            // Target all upcoming outdoor activities (category 'attraction')
+            const affectedIds = pendingActivities
+                .filter(a => a.category === 'attraction')
+                .map(a => a.id);
+
             onDisruption({
                 id: makeId(), type: 'weather', timestamp: nowISO(),
                 payload: {
                     condition: 'rain',
-                    affectedIds: activities.filter((_, i) => i === 0 || i === 2).map(a => a.id),
+                    affectedIds,
                 },
             });
         }
@@ -103,7 +118,14 @@ export default function DisruptionPanel({
                             min="09:00" max="12:00"
                             onChange={e => setLateStart(e.target.value)}
                         />
-                        <p className="dp-form-hint">Planned: 09:00 AM · Delay: {Math.max(0, (() => { const [h, m] = lateStart.split(':').map(Number); return (h * 60 + m) - 540; })())} min</p>
+                        <p className="dp-form-hint">Planned: {firstActivityTime} · Delay: {Math.max(0, (() => {
+                            const [h, m] = lateStart.split(':').map(Number);
+                            const [sT, sM] = firstActivityTime.split(' ');
+                            let [sH, sMin] = sT.split(':').map(Number);
+                            if (sM === 'PM' && sH < 12) sH += 12;
+                            if (sM === 'AM' && sH === 12) sH = 0;
+                            return (h * 60 + m) - (sH * 60 + sMin);
+                        })())} min</p>
                         <button className="dp-form-fire" onClick={fireLateStart}>Trigger &amp; Analyse</button>
                     </div>
                 )}

@@ -16,8 +16,15 @@ async function parseIntentHandler(req, res) {
         const intent = await parseIntent(transcript, previousIntent);
         return res.json({ transcript, intent, parsed_at: new Date().toISOString() });
     } catch (err) {
-        console.error('[intent.controller]', err);
-        return res.status(500).json({ error: 'Intent parsing failed' });
+        console.error('[intent.controller/parse] Primary Ollama FAILED, trying localhost...');
+        try {
+            const localhostUrl = OLLAMA_URL.replace(/192\.168\.1\.90/, 'localhost');
+            const intent = await parseIntent(transcript, previousIntent, localhostUrl);
+            return res.json({ transcript, intent, parsed_at: new Date().toISOString(), note: 'Parsed via localhost fallback' });
+        } catch (localErr) {
+            console.error('[intent.controller/parse] ALL Ollama attempts failed:', localErr.message);
+            return res.status(500).json({ error: 'Intent parsing failed' });
+        }
     }
 }
 
@@ -47,21 +54,36 @@ async function smartPlanHandler(req, res) {
         const result = await generateSmartPlan(req.body);
         return res.json(result);
     } catch (err) {
-        console.error('[intent.controller/smart-plan]', err);
-        return res.status(500).json({ error: 'Smart plan generation failed', details: err.message });
-    }
-}
+        console.error('[intent.controller/chat] FAILED calling primary Ollama at:', OLLAMA_URL);
 
-// ── Local Reorder (3-hour window) ─────────────────────────────
-async function localReorderHandler(req, res) {
-    try {
-        const { currentPlan, currentTime, disruption } = req.body;
-        if (!currentPlan || !currentTime) return res.status(400).json({ error: 'currentPlan and currentTime are required' });
-        const result = localReorder(currentPlan, currentTime, disruption || { type: 'rain', rain_probability: 0.7 });
-        return res.json(result);
-    } catch (err) {
-        console.error('[intent.controller/local-reorder]', err);
-        return res.status(500).json({ error: 'Local reorder failed', details: err.message });
+        // Try localhost fallback
+        try {
+            const localhostUrl = OLLAMA_URL.replace(/192\.168\.1\.90/, 'localhost');
+            const response = await axios.post(localhostUrl, {
+                model: MODEL_NAME,
+                prompt,
+                stream: false,
+            });
+            const reply = (response.data.response || '').trim();
+            return res.json({ reply });
+        } catch (localErr) {
+            console.error('[intent.controller/chat] Localhost fallback also FAILED.');
+
+            // Final Mock Fallback for Hackathon Stability
+            const mockReplies = [
+                `That sounds like a great addition to your trip to ${context?.city || 'the city'}!`,
+                "I've noted that preference. Anything else you'd like to adjust?",
+                "Interesting choice! I'll keep that in mind as we refine your itinerary.",
+                "I'm currently in offline mode, but I'm still here to help with your planning!"
+            ];
+            const reply = mockReplies[Math.floor(Math.random() * mockReplies.length)];
+
+            return res.json({
+                reply,
+                offline: true,
+                warning: 'Running in offline/mock mode due to LLM connectivity issues.'
+            });
+        }
     }
 }
 

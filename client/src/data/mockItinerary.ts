@@ -18,6 +18,7 @@ export interface Activity {
 export interface Day {
     label: string;
     date: string;
+    fullDate: string; // ISO YYYY-MM-DD
     activities: Activity[];
 }
 
@@ -122,6 +123,7 @@ export function generateItinerary(query: string, startDate?: string): { cityName
         return {
             label: `Day ${di + 1}`,
             date: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+            fullDate: d.toISOString().split('T')[0],
             activities: acts.map((a, ai) => ({ ...a, id: `mock-${di}-${ai}-${Date.now()}` })),
         };
     });

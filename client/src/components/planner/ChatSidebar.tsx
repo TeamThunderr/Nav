@@ -113,7 +113,7 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
                 setMessages(prev => [...prev, { role: 'ai', text: aiComment }]);
                 onUpdatePlan(data.intent);
             } else {
-                // ── Casual conversation: free-text Ollama response ──
+                // ── Casual conversation: routed to LLM_BASE (via backend proxy) ──
                 const data = await api.chatWithAssistant({
                     message: textToSend,
                     context: {
