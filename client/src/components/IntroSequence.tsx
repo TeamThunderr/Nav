@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 export interface UserProfile {
     fullName: string;
     nativePlace: string;
-    travelType: 'solo' | 'couple' | 'group' | 'friends';
+    travelType: 'solo' | 'couple' | 'group' | 'friends' | 'family';
     budgetPreference: 'budget' | 'balanced' | 'premium';
 }
 
@@ -11,7 +11,7 @@ interface Props {
     onFinish: (data: { fullName: string; preference: string; travelType: string }) => void;
 }
 
-type Phase = 'globe' | 'title' | 'profile';
+type Phase = 'globe' | 'title';
 
 const TOURIST_SPOTS = [
     {
@@ -66,7 +66,6 @@ const TRAVEL_TYPES: { value: UserProfile['travelType']; icon: string; label: str
 export default function IntroSequence({ onFinish }: Props) {
     const [phase, setPhase] = useState<Phase>('globe');
     const [currentSpot, setCurrentSpot] = useState(0);
-    const [formData, setFormData] = useState({ fullName: '', preference: 'balanced', travelType: 'solo' as 'solo' | 'couple' | 'friends' | 'family' });
 
     useEffect(() => {
         if (phase === 'globe') {
@@ -84,18 +83,12 @@ export default function IntroSequence({ onFinish }: Props) {
         }
 
         if (phase === 'title') {
-            const timer = setTimeout(() => setPhase('profile'), 3000);
+            const timer = setTimeout(() => {
+                onFinish({ fullName: '', preference: 'balanced', travelType: 'solo' });
+            }, 3000);
             return () => clearTimeout(timer);
         }
     }, [phase]);
-
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!formData.fullName.trim()) return;
-        // Persist profile so the rest of the app can read it
-        sessionStorage.setItem('travault_profile', JSON.stringify(formData));
-        onFinish(formData);
-    };
 
     return (
         <div className={`intro-overlay phase-${phase}`} style={{
@@ -154,82 +147,7 @@ export default function IntroSequence({ onFinish }: Props) {
                 <p className="travault-cinematic-sub">AI-Powered Travel Intelligence</p>
             </div>
 
-            {/* ── Phase 3: Profile Form ── */}
-            <div className="sequence-profile-container">
-                <form className="intro-profile-card" onSubmit={handleSubmit}>
-                    <header className="intro-card-header">
-                        <h2>Build Your Travel Identity</h2>
-                        <p>So TRAVAULT can personalize every recommendation for you</p>
-                    </header>
 
-                    <div className="intro-form-body">
-                        {/* Full Name */}
-                        <div className="intro-input-group">
-                            <label>Your Name</label>
-                            <input
-                                type="text"
-                                required
-                                value={formData.fullName}
-                                onChange={e => setFormData({ ...formData, fullName: e.target.value })}
-                                placeholder="e.g. Libin"
-                                autoFocus
-                            />
-                        </div>
-
-                        <div className="intro-input-group">
-                            <label>Travel Type</label>
-                            <div className="intro-pref-options intro-travel-type">
-                                <button type="button" className={formData.travelType === 'solo' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'solo' })}>
-                                    🧳 Solo
-                                </button>
-                                <button type="button" className={formData.travelType === 'couple' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'couple' })}>
-                                    💑 Couple
-                                </button>
-                                <button type="button" className={formData.travelType === 'friends' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'friends' })}>
-                                    🎉 Friends
-                                </button>
-                                <button type="button" className={formData.travelType === 'family' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'family' })}>
-                                    🏠 Family
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="intro-input-group">
-                            <label>Travel Preference</label>
-                            <div className="intro-pref-options">
-                                <button
-                                    type="button"
-                                    className={formData.budgetPreference === 'budget' ? 'active' : ''}
-                                    onClick={() => setFormData({ ...formData, budgetPreference: 'budget' })}
-                                >
-                                    💰 Budget
-                                </button>
-                                <button
-                                    type="button"
-                                    className={formData.budgetPreference === 'balanced' ? 'active' : ''}
-                                    onClick={() => setFormData({ ...formData, budgetPreference: 'balanced' })}
-                                >
-                                    ✨ Balanced
-                                </button>
-                                <button
-                                    type="button"
-                                    className={formData.budgetPreference === 'premium' ? 'active' : ''}
-                                    onClick={() => setFormData({ ...formData, budgetPreference: 'premium' })}
-                                >
-                                    🏆 Premium
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <button type="submit" className="intro-submit-btn">
-                        Enter Travault
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                    </button>
-                </form>
-            </div>
         </div>
     );
 }

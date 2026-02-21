@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../../services/api';
 
 interface ChatSidebarProps {
@@ -21,23 +22,19 @@ function isPlanChangeRequest(text: string): boolean {
     return PLAN_CHANGE_KEYWORDS.some(kw => lower.includes(kw));
 }
 
-/** Build dynamic quick-chip suggestions based on the current city */
 function buildSuggestions(cityName?: string): string[] {
     const city = cityName || 'your destination';
     return [
         `What's the weather like in ${city}?`,
-        `Best local food in ${city}`,
         `Add a scenic viewpoint`,
         `Switch to budget restaurants`,
-        `What time does Day 1 start?`,
+        `Best local food in ${city}`,
     ];
 }
 
 export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIntent, itinerary }: ChatSidebarProps) {
-    // ── Resolved city from the ACTUAL itinerary (fixes Chennai bug) ──
     const resolvedCity = itinerary?.cityName || currentIntent?.city || '';
 
-    // Build a readable plan summary for LLM context
     const getItinerarySummary = () => {
         if (!itinerary?.days) return '';
         const lines: string[] = [`Trip to ${resolvedCity}.`];
@@ -48,15 +45,13 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
         return lines.join('\n');
     };
 
-    // Build a weather/crowd context string from the itinerary metadata if available
     const getLiveContext = () => {
         const profile = (() => {
             try { return JSON.parse(sessionStorage.getItem('travault_profile') || '{}'); } catch { return {}; }
         })();
         const parts: string[] = [];
         if (profile.fullName) parts.push(`Traveller: ${profile.fullName}`);
-        if (profile.travelType) parts.push(`Travel type: ${profile.travelType}`);
-        if (profile.nativePlace) parts.push(`Native: ${profile.nativePlace}`);
+        if (profile.travelType) parts.push(`Type: ${profile.travelType}`);
         if (profile.budgetPreference) parts.push(`Budget: ${profile.budgetPreference}`);
         return parts.join(', ');
     };
@@ -69,39 +64,21 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
         initial.push({
             role: 'ai',
             text: resolvedCity
-                ? `Hi! I've built your ${resolvedCity} itinerary. I can add spots, remove activities, swap restaurants, or answer any questions. What's on your mind?`
-                : "Hi! I've built your itinerary. I can add spots, remove activities, or change the vibe. What's on your mind?"
+                ? `Hi! I've built your ${resolvedCity} itinerary. I can add spots, swap restaurants, or answer any questions. What's on your mind?`
+                : "Hi! I've built your itinerary. I can swap restaurants or change the vibe. What's on your mind?"
         });
         return initial;
     });
 
     const [query, setQuery] = useState('');
-    const [isListening, setIsListening] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const recognitionRef = useRef<any>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
-
     const suggestions = buildSuggestions(resolvedCity);
 
     useEffect(() => {
         sessionStorage.setItem('travault_chat_history', JSON.stringify(messages));
-        if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        if (scrollRef.current) scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
     }, [messages]);
-
-    useEffect(() => {
-        const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-        if (!SR) return;
-        const rec = new SR();
-        rec.continuous = false;
-        rec.interimResults = true;
-        rec.lang = 'en-IN';
-        rec.onresult = (e: any) => {
-            const transcript = Array.from(e.results as any[]).map((r: any) => r[0].transcript).join('');
-            setQuery(transcript);
-        };
-        rec.onend = () => setIsListening(false);
-        recognitionRef.current = rec;
-    }, []);
 
     const handleSend = async (textOverride?: string) => {
         const textToSend = textOverride || query.trim();
@@ -113,20 +90,15 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
 
         try {
             if (isPlanChangeRequest(textToSend)) {
-                // Re-parse intent and regenerate the plan
                 const data = await api.parseIntent({
                     transcript: textToSend,
                     previousIntent: { ...currentIntent, city: resolvedCity }
                 }) as any;
 
-                const aiComment = data.intent?.ai_comment && data.intent.ai_comment !== "I've updated your plan!"
-                    ? data.intent.ai_comment
-                    : `Done! I've updated your ${resolvedCity} plan. Anything else you'd like to adjust?`;
-
+                const aiComment = data.intent?.ai_comment || `Done! I've updated your ${resolvedCity} plan.`;
                 setMessages(prev => [...prev, { role: 'ai', text: aiComment }]);
                 onUpdatePlan({ ...data.intent, city: resolvedCity });
             } else {
-                // Casual travel conversation with full context
                 const liveCtx = getLiveContext();
                 const summary = getItinerarySummary();
 
@@ -135,101 +107,162 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
                     context: {
                         city: resolvedCity,
                         days: itinerary?.days?.length,
-                        itinerarySummary: summary
-                            ? (liveCtx ? `${liveCtx}\n\n${summary}` : summary)
-                            : liveCtx
+                        itinerarySummary: summary ? (liveCtx ? `${liveCtx}\n\n${summary}` : summary) : liveCtx
                     }
                 }) as any;
 
                 setMessages(prev => [...prev, { role: 'ai', text: data.reply }]);
             }
-
         } catch (err) {
-            console.error('[ChatSidebar] Request failed:', err);
-            setMessages(prev => [...prev, {
-                role: 'ai',
-                text: "I'm having a bit of trouble connecting right now. Could you try again?"
-            }]);
+            setMessages(prev => [...prev, { role: 'ai', text: "I'm having trouble connecting. Try again?" }]);
         } finally {
             setIsLoading(false);
         }
     };
 
-    const toggleVoice = () => {
-        const rec = recognitionRef.current;
-        if (!rec) return;
-        if (isListening) { rec.stop(); } else { setQuery(''); rec.start(); setIsListening(true); }
-    };
-
     return (
-        <div className="chat-sidebar glassy-panel">
-            <div className="chat-header">
-                <h3><span className="ai-icon">✨</span> Travel Assistant
-                    {resolvedCity && <span className="chat-city-tag">{resolvedCity}</span>}
-                </h3>
+        <div className="ics-root">
+            <div className="ics-messages" ref={scrollRef}>
+                <AnimatePresence initial={false}>
+                    {messages.map((m, i) => (
+                        <motion.div
+                            key={i}
+                            initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            transition={{ duration: 0.3, ease: 'easeOut' }}
+                            className={`ics-msg ics-msg--${m.role}`}
+                        >
+                            <div className="ics-bubble">{m.text}</div>
+                        </motion.div>
+                    ))}
+                    {isLoading && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="ics-msg ics-msg--ai"
+                        >
+                            <div className="ics-bubble ics-thinking">
+                                <span /> <span /> <span />
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </div>
-            <div className="chat-messages" ref={scrollRef}>
-                {messages.map((m, i) => (
-                    <div key={i} className={`message ${m.role} ${i === messages.length - 1 ? 'fade-in' : ''}`}>
-                        <div className="message-bubble">{m.text}</div>
-                    </div>
-                ))}
-                {isLoading && (
-                    <div className="message ai">
-                        <div className="message-bubble thinking-dots">
-                            <span>.</span><span>.</span><span>.</span>
-                        </div>
-                    </div>
-                )}
-            </div>
-            <div className="chat-input-area">
-                <div className="chat-input-container glass-inner-sidebar">
+
+            <div className="ics-footer">
+                <div className="ics-suggestions">
+                    {suggestions.map(s => (
+                        <motion.button
+                            key={s}
+                            className="ics-chip"
+                            onClick={() => handleSend(s)}
+                            disabled={isLoading}
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
+                        >
+                            {s}
+                        </motion.button>
+                    ))}
+                </div>
+
+                <div className="ics-input-wrap">
                     <input
                         type="text"
-                        placeholder={isListening ? '🎙 Listening...' : `Ask about your ${resolvedCity || 'trip'}...`}
+                        placeholder="Type or ask anything..."
                         value={query}
                         onChange={e => setQuery(e.target.value)}
                         onKeyDown={e => e.key === 'Enter' && handleSend()}
                         disabled={isLoading}
-                        autoFocus
                     />
-                    <div className="input-actions">
-                        <button className={`voice-btn ${isListening ? 'active' : ''}`} onClick={toggleVoice} title="Voice Input">
-                            <MicIcon />
-                        </button>
-                        <button className="send-btn" onClick={() => handleSend()} disabled={isLoading || !query.trim()} title="Send">
-                            <SendIcon />
-                        </button>
-                    </div>
-                </div>
-                <div className="suggestion-row">
-                    {suggestions.map(s => (
-                        <button key={s} className="chip" onClick={() => handleSend(s)} disabled={isLoading}>
-                            {s}
-                        </button>
-                    ))}
+                    <button className="ics-send" onClick={() => handleSend()} disabled={isLoading || !query.trim()}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                    </button>
                 </div>
             </div>
+
+            <style>{`
+                .ics-root { display: flex; flex-direction: column; height: 100%; }
+                .ics-messages { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: none; }
+                .ics-messages::-webkit-scrollbar { display: none; }
+
+                .ics-msg { display: flex; width: 100%; }
+                .ics-msg--user { justify-content: flex-end; }
+                .ics-msg--ai { justify-content: flex-start; }
+
+                .ics-bubble {
+                    max-width: 85%;
+                    padding: 12px 16px;
+                    border-radius: 18px;
+                    font-size: 14px;
+                    line-height: 1.5;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+                }
+
+                .ics-msg--user .ics-bubble { background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+                .ics-msg--ai .ics-bubble { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); color: var(--text); border-bottom-left-radius: 4px; }
+
+                .ics-thinking { display: flex; gap: 4px; padding: 14px 18px; }
+                .ics-thinking span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: ics-think 1.4s infinite; }
+                .ics-thinking span:nth-child(2) { animation-delay: 0.2s; }
+                .ics-thinking span:nth-child(3) { animation-delay: 0.4s; }
+
+                @keyframes ics-think {
+                    0%, 100% { opacity: 0.3; transform: scale(0.8); }
+                    50% { opacity: 1; transform: scale(1.1); }
+                }
+
+                .ics-footer { padding: 16px 24px 24px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+                .ics-suggestions { display: flex; overflow-x: auto; gap: 8px; margin-bottom: 16px; scrollbar-width: none; }
+                .ics-suggestions::-webkit-scrollbar { display: none; }
+                .ics-chip {
+                    flex-shrink: 0;
+                    padding: 6px 14px;
+                    border-radius: 20px;
+                    background: rgba(255, 255, 255, 0.04);
+                    border: 1px solid rgba(255, 255, 255, 0.08);
+                    color: var(--muted);
+                    font-size: 11px;
+                    cursor: pointer;
+                    white-space: nowrap;
+                    transition: all 0.2s;
+                }
+                .ics-chip:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.15); color: var(--text); }
+
+                .ics-input-wrap {
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    background: rgba(255, 255, 255, 0.04);
+                    border: 1px solid rgba(255, 255, 255, 0.08);
+                    border-radius: 14px;
+                    padding: 4px 6px 4px 16px;
+                }
+                .ics-input-wrap input {
+                    flex: 1;
+                    height: 48px;
+                    background: none;
+                    border: none;
+                    color: var(--text);
+                    font-size: 14px;
+                }
+                .ics-input-wrap input:focus { outline: none; }
+                .ics-send {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 10px;
+                    background: var(--accent);
+                    color: #fff;
+                    border: none;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    transition: all 0.15s;
+                }
+                .ics-send:disabled { opacity: 0.5; background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+            `}</style>
         </div>
-    );
-}
-
-function MicIcon() {
-    return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-            <line x1="12" y1="19" x2="12" y2="23" />
-            <line x1="8" y1="23" x2="16" y2="23" />
-        </svg>
-    );
-}
-
-function SendIcon() {
-    return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="22" y1="2" x2="11" y2="13" />
-            <polygon points="22 2 15 22 11 13 2 9 22 2" />
-        </svg>
     );
 }

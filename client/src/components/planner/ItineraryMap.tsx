@@ -1,16 +1,15 @@
-﻿import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import type { Activity } from '../../data/mockItinerary';
-import PlacePopup from './PlacePopup';
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
 
 const CAT_COLOR: Record<string, string> = {
-    attraction: '#00a8e6',
-    food: '#22c472',
-    transit: '#d97706',
-    hotel: '#9d3ebe',
+    attraction: '#00c9ff',
+    food: '#34d399',
+    transit: '#fbbf24',
+    hotel: '#f472b6',
 };
 
 const CAT_LABEL: Record<string, string> = {
@@ -20,233 +19,221 @@ const CAT_LABEL: Record<string, string> = {
     hotel: 'Accommodation',
 };
 
-function placeImageUrl(name: string) {
-    // Better source for travel-specific images
-    return `https://images.unsplash.com/photo-1548013146-72479768bbaa?auto=format&fit=crop&q=80&w=400&h=200&ixlib=rb-4.0.3`; // Default Chennai-ish photo
-}
-
 interface Props {
     activities: Activity[];
     center: [number, number];
     hoveredId: string | null;
     onMarkerHover: (id: string | null) => void;
-    onPinClick?: (activity: Activity) => void;
+    mode?: 'planning' | 'explore';
 }
 
-export default function ItineraryMap({ activities, center, hoveredId, onMarkerHover }: Props) {
+export default function ItineraryMap({ activities, center, hoveredId, onMarkerHover, mode = 'planning' }: Props) {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<mapboxgl.Map | null>(null);
     const markersRef = useRef<mapboxgl.Marker[]>([]);
-    const sourceAddedRef = useRef(false);
-    const [popupActivity, setPopupActivity] = useState<Activity | null>(null);
+    const popupRef = useRef<mapboxgl.Popup | null>(null);
 
-    // Init map once — with cinematic fly-in
+    const isExplore = mode === 'explore';
+
+    // Initial Map Setup
     useEffect(() => {
-        if (!containerRef.current || mapRef.current) return;
-        if (!TOKEN) {
-            console.warn('[ItineraryMap] VITE_MAPBOX_TOKEN missing — map disabled. Add it to client/.env.local');
-            return;
-        }
+        if (!containerRef.current || mapRef.current || !TOKEN) return;
         mapboxgl.accessToken = TOKEN;
 
-        // Start at world view — the fly-in will zoom us into the city
         const map = new mapboxgl.Map({
             container: containerRef.current,
             style: 'mapbox://styles/mapbox/dark-v11',
             center,
-            zoom: 1.8,          // world level
-            pitch: 0,
-            bearing: -15,
+            zoom: isExplore ? 13 : 11,
+            pitch: isExplore ? 55 : 30,
+            bearing: isExplore ? 20 : -10,
             attributionControl: false,
+            interactive: isExplore, // Disable interaction in planning
         });
 
-        map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
         mapRef.current = map;
 
-        // Stage 1 → continent level after a beat
-        const t1 = setTimeout(() => {
-            map.flyTo({
-                center,
-                zoom: 4.5,
-                pitch: 20,
-                bearing: -10,
-                duration: 2400,
-                easing: t => t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t,
-            });
-        }, 700);
-
-        // Stage 2 → city level — dramatic 3-D dive into the first spot
-        const t2 = setTimeout(() => {
-            map.flyTo({
-                center,
-                zoom: 11.5,
-                pitch: 55,
-                bearing: 20,
-                duration: 3200,
-                easing: t => t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1,
-            });
-        }, 3200);
-
         return () => {
-            clearTimeout(t1);
-            clearTimeout(t2);
             map.remove();
             mapRef.current = null;
         };
     }, []);
 
-
-    // Re-draw markers + route whenever activities change
+    // Update Interactive State
     useEffect(() => {
         const map = mapRef.current;
         if (!map) return;
 
-        const draw = () => {
-            // Remove old markers
-            markersRef.current.forEach(m => m.remove());
-            markersRef.current = [];
+        if (isExplore) {
+            map.dragPan.enable();
+            map.scrollZoom.enable();
+            map.boxZoom.enable();
+            map.dragRotate.enable();
+            map.keyboard.enable();
+            map.doubleClickZoom.enable();
+            map.touchZoomRotate.enable();
+        } else {
+            map.dragPan.disable();
+            map.scrollZoom.disable();
+            map.boxZoom.disable();
+            map.dragRotate.disable();
+            map.keyboard.disable();
+            map.doubleClickZoom.disable();
+            map.touchZoomRotate.disable();
+        }
+    }, [isExplore]);
 
-            activities.forEach((act, idx) => {
-                const color = CAT_COLOR[act.category] ?? '#00c9ff';
-                const isHovered = hoveredId === act.id;
+    // Center and Zoom on selection or data change
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || !activities.length) return;
 
-                const el = document.createElement('div');
-                el.className = 'imap-pin' + (isHovered ? ' imap-pin--hovered' : '');
-                el.style.cssText = `
-                    width: 32px; height: 32px; border-radius: 50%;
-                    background: ${color};
-                    border: 2.5px solid rgba(255,255,255,${isHovered ? 0.9 : 0.4});
-                    display: flex; align-items: center; justify-content: center;
-                    font-size: 13px; font-weight: 700; color: #fff;
-                    cursor: pointer;
-                    box-shadow: ${isHovered ? `0 0 18px 6px ${color}88` : '0 2px 8px rgba(0,0,0,0.55)'};
-                    transition: all 0.25s ease;
-                    z-index: ${isHovered ? 10 : 1};
-                `;
-                el.textContent = String(idx + 1);
+        const currentHovered = activities.find(a => a.id === hoveredId);
 
-                el.addEventListener('mouseenter', () => onMarkerHover(act.id));
-                el.addEventListener('mouseleave', () => onMarkerHover(null));
-
-                el.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (onPinClick) onPinClick(act);
-
-                    // Close previous popup
-                    popupRef.current?.remove();
-
-                    const color = CAT_COLOR[act.category] ?? '#00c9ff';
-                    const imgUrl = placeImageUrl(act.name);
-
-                    const html = `
-            <div class="mp-popup">
-              <div class="mp-popup-img-wrap">
-                <img class="mp-popup-img" src="https://loremflickr.com/400/200/travel,india,${encodeURIComponent(act.name)}" alt="${act.name}" />
-                <div class="mp-popup-num" style="background:${color}">${idx + 1}</div>
-              </div>
-              <div class="mp-popup-body">
-                <div class="mp-popup-meta">
-                  <span class="mp-popup-time">${act.time}</span>
-                  ${act.duration ? `<span class="mp-popup-dur">${act.duration}</span>` : ''}
-                  <span class="mp-popup-cat" style="color:${color}">${CAT_LABEL[act.category] ?? ''}</span>
-                </div>
-                <h3 class="mp-popup-name">${act.name}</h3>
-                <p class="mp-popup-desc">${act.description}</p>
-                ${act.nearby_food && act.nearby_food.length > 0 ? `
-                  <div class="nearby-section">
-                    <span class="nearby-label">Nearby Food</span>
-                    <div class="nearby-tags">
-                      ${act.nearby_food.slice(0, 3).map((f: string) => `<span class="nearby-tag">${f}</span>`).join('')}
-                    </div>
-                  </div>
-                ` : ''}
-                ${act.nearby_accommodation && act.nearby_accommodation.length > 0 ? `
-                  <div class="nearby-section">
-                    <span class="nearby-label">Nearby Accommodation</span>
-                    <div class="nearby-tags">
-                      ${act.nearby_accommodation.slice(0, 3).map((a: string) => `<span class="nearby-tag nearby-tag--hotel">${a}</span>`).join('')}
-                    </div>
-                  </div>
-                ` : ''}
-                <div class="mp-popup-bar" style="background:${color}"></div>
-              </div>
-            </div>
-          `;
-
-                    const popup = new mapboxgl.Popup({
-                        closeButton: true,
-                        closeOnClick: true,
-                        offset: 18,
-                        maxWidth: '290px',
-                        className: 'travault-popup',
-                    })
-                        .setLngLat(act.coords)
-                        .setHTML(html)
-                        .addTo(map);
-
-                    popupRef.current = popup;
-                });
-
-                const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
-                    .setLngLat(act.coords)
-                    .addTo(map);
-
-                markersRef.current.push(marker);
+        if (currentHovered && isExplore) {
+            map.easeTo({
+                center: currentHovered.coords as [number, number],
+                zoom: 15.5,
+                duration: 1200,
+                pitch: 65,
+                bearing: 30
             });
-
-            // Route polyline
+        } else if (!isExplore) {
+            // Planning mode: keep a stable overview
             const coords = activities.map(a => a.coords);
-            const routeData: GeoJSON.Feature<GeoJSON.LineString> = {
-                type: 'Feature', properties: {},
-                geometry: { type: 'LineString', coordinates: coords },
-            };
+            const bounds = new mapboxgl.LngLatBounds();
+            coords.forEach(c => bounds.extend(c as [number, number]));
 
-            if (map.getSource('plan-route')) {
-                (map.getSource('plan-route') as mapboxgl.GeoJSONSource).setData(routeData);
-            } else if (sourceAddedRef.current) {
-                map.addSource('plan-route', { type: 'geojson', data: routeData });
-                map.addLayer({
-                    id: 'plan-route-line',
-                    type: 'line',
-                    source: 'plan-route',
-                    paint: {
-                        'line-color': '#00c9ff',
-                        'line-width': 2,
-                        'line-dasharray': [2, 2],
-                        'line-opacity': 0.6,
-                    },
+            map.fitBounds(bounds, {
+                padding: 40,
+                duration: 2000,
+                maxZoom: 12,
+                pitch: 15,
+                bearing: -5
+            });
+        } else {
+            // Explore mode: slightly tighter bounds
+            const coords = activities.map(a => a.coords);
+            const bounds = new mapboxgl.LngLatBounds();
+            coords.forEach(c => bounds.extend(c as [number, number]));
+
+            map.fitBounds(bounds, {
+                padding: { top: 100, bottom: 260, left: 100, right: 100 }, // Leave room for bottom drawer
+                duration: 1800,
+                maxZoom: 14,
+                pitch: 45,
+                bearing: 10
+            });
+        }
+    }, [activities, hoveredId, isExplore]);
+
+    // Draw Markers
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map) return;
+
+        markersRef.current.forEach(m => m.remove());
+        markersRef.current = [];
+
+        activities.forEach((act, idx) => {
+            const color = CAT_COLOR[act.category] ?? '#00c9ff';
+            const isHovered = hoveredId === act.id;
+
+            const el = document.createElement('div');
+            el.className = `imap-pin ${isHovered ? 'imap-pin--active' : ''} ${isExplore ? 'imap-pin--pulse' : ''}`;
+
+            // Add pulse scale animation for explore mode
+            if (isExplore) {
+                el.animate([
+                    { boxShadow: `0 0 0 0px ${color}66` },
+                    { boxShadow: `0 0 0 15px ${color}00` }
+                ], {
+                    duration: 3000,
+                    iterations: Infinity
                 });
             }
 
-            // Fit bounds to all markers — delayed on first draw to let fly-in finish
-            if (coords.length > 1) {
-                const bounds = coords.reduce(
-                    (b, c) => b.extend(c as [number, number]),
-                    new mapboxgl.LngLatBounds(coords[0], coords[0])
-                );
-                const isFirstDraw = !sourceAddedRef.current;
-                const fitDelay = isFirstDraw ? 6600 : 600;
-                setTimeout(() => {
-                    map.fitBounds(bounds, { padding: 80, maxZoom: 14, duration: 1200, pitch: 30 });
-                }, fitDelay);
+            el.style.cssText = `
+                width: 32px; height: 32px; border-radius: 50%;
+                background: ${isExplore ? color : 'rgba(255,255,255,0.05)'};
+                border: 2px solid ${isExplore ? '#fff' : 'rgba(255,255,255,0.2)'};
+                box-shadow: ${isHovered ? `0 0 24px ${color}` : '0 4px 12px rgba(0,0,0,0.4)'};
+                display: flex; align-items: center; justify-content: center;
+                font-size: 11px; font-weight: 900; color: #fff;
+                cursor: ${isExplore ? 'pointer' : 'default'}; 
+                transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+                transform: ${isHovered ? 'scale(1.2) translateY(-6px)' : 'scale(1)'};
+                z-index: ${isHovered ? 100 : 1};
+                backdrop-filter: ${isExplore ? 'none' : 'blur(4px)'};
+            `;
+            el.textContent = String(idx + 1);
+
+            if (isExplore) {
+                el.onmouseenter = () => onMarkerHover(act.id);
+                el.onmouseleave = () => onMarkerHover(null);
+                el.onclick = () => {
+                    popupRef.current?.remove();
+                    const popup = new mapboxgl.Popup({
+                        offset: 16,
+                        closeButton: false,
+                        className: 'icp-popup'
+                    })
+                        .setLngLat(act.coords as [number, number])
+                        .setHTML(`
+                        <div style="padding:16px; background:rgba(13, 17, 28, 0.9); backdrop-filter:blur(12px); color:white; border-radius:12px; border:1px solid rgba(255,255,255,0.1); box-shadow:0 12px 32px rgba(0,0,0,0.5); width:240px;">
+                            <div style="font-size:10px; font-weight:700; color:#00c9ff; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;">${CAT_LABEL[act.category]}</div>
+                            <div style="font-size:14px; font-weight:700; margin-bottom:4px;">${act.name}</div>
+                            <div style="font-size:11px; color:rgba(255,255,255,0.6); line-height:1.4;">${act.description}</div>
+                        </div>
+                    `)
+                        .addTo(map);
+                    popupRef.current = popup;
+                };
             }
 
+            const marker = new mapboxgl.Marker({ element: el })
+                .setLngLat(act.coords as [number, number])
+                .addTo(map);
+
+            markersRef.current.push(marker);
+        });
+
+        // Add Route
+        const routeId = 'itinerary-route';
+        const routeData = {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'LineString', coordinates: activities.map(a => a.coords) }
         };
 
-        if (map.isStyleLoaded()) {
-            sourceAddedRef.current = true;
-            draw();
-        } else {
-            map.once('load', () => { sourceAddedRef.current = true; draw(); });
-        }
-    }, [activities, hoveredId]);
+        const drawRoute = () => {
+            if (map.getSource(routeId)) {
+                (map.getSource(routeId) as mapboxgl.GeoJSONSource).setData(routeData as any);
+            } else {
+                map.addSource(routeId, { type: 'geojson', data: routeData as any });
+                map.addLayer({
+                    id: routeId,
+                    type: 'line',
+                    source: routeId,
+                    layout: { 'line-join': 'round', 'line-cap': 'round' },
+                    paint: {
+                        'line-color': isExplore ? '#00c9ff' : 'rgba(255,255,255,0.1)',
+                        'line-width': isExplore ? 4 : 2,
+                        'line-opacity': 0.6,
+                        'line-dasharray': isExplore ? [1] : [2, 2]
+                    }
+                });
+            }
+        };
+
+        if (map.isStyleLoaded()) drawRoute();
+        else map.once('load', drawRoute);
+
+    }, [activities, hoveredId, isExplore]);
 
     return (
-        <div className="imap-root" style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
             <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
-            {popupActivity && (
-                <PlacePopup activity={popupActivity} onClose={() => setPopupActivity(null)} />
-            )}
         </div>
     );
 }

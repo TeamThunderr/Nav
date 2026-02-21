@@ -7,7 +7,6 @@ interface ProfileData {
     nativePlace?: string;
     travelType?: 'solo' | 'couple' | 'friends' | 'group';
     preference: 'budget' | 'balanced' | 'premium';
-    travelType: 'solo' | 'couple' | 'friends' | 'family';
 }
 
 const PREFERENCES = {
@@ -160,10 +159,10 @@ export default function ProfilePage() {
 
                         <div className="membership-card" style={{ marginTop: '10px', background: 'rgba(255,255,255,0.04)' }}>
                             <div className="membership-inner">
-                                <span className="m-icon">{TRAVEL_TYPES[profile.travelType].icon}</span>
+                                <span className="m-icon">{TRAVEL_TYPE_LABELS[profile.travelType ?? 'solo']?.split(' ')[0]}</span>
                                 <div className="m-text">
                                     <span className="m-label">TRAVEL STYLE</span>
-                                    <span className="m-value">{TRAVEL_TYPES[profile.travelType].label}</span>
+                                    <span className="m-value">{TRAVEL_TYPE_LABELS[profile.travelType ?? 'solo']}</span>
                                 </div>
                             </div>
                         </div>
@@ -292,27 +291,11 @@ export default function ProfilePage() {
                                             </div>
                                         </div>
                                     )}
-                                    {profile.travelType && (
-                                        <div className="info-tile">
-                                            <div className="tile-icon">🧳</div>
-                                            <div className="tile-content">
-                                                <span className="tile-label">Travel Style</span>
-                                                <span className="tile-value">{TRAVEL_TYPE_LABELS[profile.travelType]}</span>
-                                            </div>
-                                        </div>
-                                    )}
                                     <div className="info-tile tile-accent" style={{ '--accent-color': PREFERENCES[profile.preference].color } as any}>
                                         <div className="tile-icon">{PREFERENCES[profile.preference].icon}</div>
                                         <div className="tile-content">
                                             <span className="tile-label">Travel Preference</span>
                                             <span className="tile-value">{PREFERENCES[profile.preference].label}</span>
-                                        </div>
-                                    </div>
-                                    <div className="info-tile">
-                                        <div className="tile-icon">{TRAVEL_TYPES[profile.travelType].icon}</div>
-                                        <div className="tile-content">
-                                            <span className="tile-label">Travel Style</span>
-                                            <span className="tile-value">{TRAVEL_TYPES[profile.travelType].label}</span>
                                         </div>
                                     </div>
                                     <div className="info-tile tile-wide">

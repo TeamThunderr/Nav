@@ -1,17 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { generateItinerary, ALTERNATIVE_PLACES } from '../data/mockItinerary';
+import { generateItinerary } from '../data/mockItinerary';
 import type { Activity } from '../data/mockItinerary';
-import type {
-    DisruptionEvent, AIProposal, ItineraryVersion,
-    LateStartPayload, TransitDelayPayload, CrowdReportPayload,
-} from '../data/tripControl.types';
-
 import LiveTimeline from '../components/simulation/LiveTimeline';
 import ReplanModal from '../components/simulation/ReplanModal';
 import SimulationMap from '../components/simulation/SimulationMap';
+import ResilienceGauge from '../components/simulation/ResilienceGauge';
 
-const DISRUPTED_IDS = new Set([3, 5]);
+// Use strings if components expect Set<string>
+const DISRUPTED_IDS = new Set(['3', '5']);
 
 export default function SimulationPage() {
     const navigate = useNavigate();
@@ -128,17 +125,7 @@ export default function SimulationPage() {
                     />
                 </main>
 
-                {/* ── Right panel: Disruption Controls ──────────────── */}
-                <aside className="sim-right-panel">
-                    <DisruptionPanel
-                        activities={currentActivities}
-                        activeActIdx={activeActIdx}
-                        rainMode={rainMode}
-                        hasActivePendingProposal={proposal !== null}
-                        onDisruption={dispatchDisruption}
-                        onRainToggle={handleRainToggle}
-                    />
-                </aside>
+                <aside className="sim-right-panel" />
             </div>
 
             {/* ── Judge Mode Panel (bottom drawer) ── */}
