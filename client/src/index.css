@@ -4302,6 +4302,126 @@ h3 {
   box-shadow: 0 15px 35px rgba(0, 201, 255, 0.4);
 }
 
+/* ── Travel Type Grid ───────────────────────────────────────────── */
+.intro-travel-type-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.travel-type-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition: all 0.22s ease;
+  font-size: 13px;
+}
+
+.travel-type-btn:hover {
+  border-color: rgba(0, 201, 255, 0.4);
+  background: rgba(0, 201, 255, 0.07);
+  color: #fff;
+}
+
+.travel-type-btn.active {
+  border-color: #00c9ff;
+  background: rgba(0, 201, 255, 0.15);
+  color: #00c9ff;
+  box-shadow: 0 0 12px rgba(0, 201, 255, 0.2);
+}
+
+.tt-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.tt-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* ── Chat City Tag ──────────────────────────────────────────────── */
+.chat-city-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  background: rgba(0, 201, 255, 0.15);
+  border: 1px solid rgba(0, 201, 255, 0.35);
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #00c9ff;
+  vertical-align: middle;
+}
+
+/* ── Thinking Dots ──────────────────────────────────────────────── */
+.thinking-dots span {
+  animation: blink 1.4s infinite;
+  font-size: 20px;
+  letter-spacing: 3px;
+}
+
+.thinking-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.thinking-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes blink {
+
+  0%,
+  80%,
+  100% {
+    opacity: 0.15;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
+/* ── Cinematic subtitle ─────────────────────────────────────────── */
+.travault-cinematic-sub {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-top: 12px;
+  font-weight: 500;
+}
+
+/* ── fade-in for last chat message ──────────────────────────────── */
+.message.fade-in .message-bubble {
+  animation: fadeInUp 0.4s ease both;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
 /* Page Unveil Animation */
 .intro-overlay.onboarding-finished {
   animation: unveilPageIntro 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -5288,3 +5408,4 @@ h3 {
   color: #9d3ebe !important;
   border-color: rgba(157, 62, 190, 0.2) !important;
 }
+

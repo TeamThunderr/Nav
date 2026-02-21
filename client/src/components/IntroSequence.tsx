@@ -1,7 +1,14 @@
 import { useState, useEffect } from 'react';
 
+export interface UserProfile {
+    fullName: string;
+    nativePlace: string;
+    travelType: 'solo' | 'couple' | 'group' | 'friends';
+    budgetPreference: 'budget' | 'balanced' | 'premium';
+}
+
 interface Props {
-    onFinish: (data: { fullName: string; preference: string }) => void;
+    onFinish: (data: UserProfile) => void;
 }
 
 type Phase = 'globe' | 'title' | 'profile';
@@ -10,49 +17,61 @@ const TOURIST_SPOTS = [
     {
         name: 'Meenakshi Temple',
         country: 'TN, India',
-        top: '44.5%', // Precise latitude for Madurai (9.9° N)
+        top: '44.5%',
         left: '50%',
         img: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?q=80&w=800&auto=format&fit=crop',
-        rotation: '71.7%' // Definitive calibration for India (Step 637 verification)
+        rotation: '71.7%'
+    },
+    {
+        name: 'Doddabetta Peak',
+        country: 'Ooty, India',
+        top: '43.2%',
+        left: '50%',
+        img: 'https://images.unsplash.com/photo-1542401886-65d6c61db217?q=80&w=800&auto=format&fit=crop',
+        rotation: '71.2%'
     },
     {
         name: 'Eiffel Tower',
         country: 'France',
-        top: '22.9%', // Precise latitude for Paris (48.8° N)
+        top: '22.9%',
         left: '50%',
         img: 'https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?q=80&w=800&auto=format&fit=crop',
-        rotation: '29.5%' // Mathematically calibrated (0° Long + 1.1% shift)
+        rotation: '29.5%'
     },
     {
         name: 'Statue of Liberty',
         country: 'USA',
-        top: '27.4%', // Precise latitude for NYC (40.7° N)
+        top: '27.4%',
         left: '50%',
         img: 'https://images.unsplash.com/photo-1605130284535-11dd9eedc58a?q=80&w=800&auto=format&fit=crop',
-        rotation: '87.3%' // Mathematically calibrated (0° Long - 41.1% shift)
+        rotation: '87.3%'
     },
     {
-        name: 'Great Wall',
-        country: 'China',
-        top: '27.9%', // Precise latitude for China North (39.9° N)
-        left: '50%',
-        img: 'https://images.unsplash.com/photo-1508804185872-d7badad00f7d?q=80&w=800&auto=format&fit=crop',
-        rotation: '92.8%' // Mathematically calibrated (0° Long + 64.4% shift)
-    },
-    {
-        name: 'Pyramids',
+        name: 'Pyramids of Giza',
         country: 'Egypt',
-        top: '33.3%', // Precise latitude for Cairo (30° N)
+        top: '33.3%',
         left: '50%',
         img: 'https://images.unsplash.com/photo-1503177119275-0aa32b3a9368?q=80&w=800&auto=format&fit=crop',
-        rotation: '45.6%' // Mathematically calibrated (0° Long + 17.2% shift)
+        rotation: '45.6%'
     },
+];
+
+const TRAVEL_TYPES: { value: UserProfile['travelType']; icon: string; label: string }[] = [
+    { value: 'solo', icon: '🧍', label: 'Solo' },
+    { value: 'couple', icon: '💑', label: 'Couple' },
+    { value: 'friends', icon: '👯', label: 'Friends' },
+    { value: 'group', icon: '👨‍👩‍👧', label: 'Family' },
 ];
 
 export default function IntroSequence({ onFinish }: Props) {
     const [phase, setPhase] = useState<Phase>('globe');
     const [currentSpot, setCurrentSpot] = useState(0);
-    const [formData, setFormData] = useState({ fullName: '', preference: 'balanced' });
+    const [formData, setFormData] = useState<UserProfile>({
+        fullName: '',
+        nativePlace: '',
+        travelType: 'solo',
+        budgetPreference: 'balanced',
+    });
 
     useEffect(() => {
         if (phase === 'globe') {
@@ -78,6 +97,8 @@ export default function IntroSequence({ onFinish }: Props) {
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (!formData.fullName.trim()) return;
+        // Persist profile so the rest of the app can read it
+        sessionStorage.setItem('travault_profile', JSON.stringify(formData));
         onFinish(formData);
     };
 
@@ -85,7 +106,7 @@ export default function IntroSequence({ onFinish }: Props) {
         <div className={`intro-overlay phase-${phase}`} style={{
             ['--globe-rotation' as any]: TOURIST_SPOTS[currentSpot]?.rotation
         }}>
-            {/* Phase 1: Globe */}
+            {/* ── Phase 1: Globe ── */}
             <div className="sequence-globe-container">
                 <div className="globe-status-overlay">
                     <span className="scanning-dot" />
@@ -112,8 +133,7 @@ export default function IntroSequence({ onFinish }: Props) {
                                         loading="eager"
                                         onLoad={(e) => (e.currentTarget.style.opacity = '1')}
                                         onError={(e) => {
-                                            // Recovery URL if Unsplash fails - using highly reliable direct CDN
-                                            e.currentTarget.src = `https://images.unsplash.com/photo-1548013146-72479768bbaa?q=80&w=600&auto=format&fit=crop`;
+                                            e.currentTarget.src = 'https://images.unsplash.com/photo-1548013146-72479768bbaa?q=80&w=600&auto=format&fit=crop';
                                         }}
                                         style={{ opacity: 0, transition: 'opacity 0.4s' }}
                                     />
@@ -129,57 +149,89 @@ export default function IntroSequence({ onFinish }: Props) {
                 </div>
             </div>
 
-            {/* Phase 2: Title Reveal */}
+            {/* ── Phase 2: Title Reveal ── */}
             <div className="sequence-title-container">
                 <h1 className="travault-cinematic-title">
                     {"TRAVAULT".split('').map((char, i) => (
                         <span key={i} style={{ animationDelay: `${i * 0.1}s` }}>{char}</span>
                     ))}
                 </h1>
+                <p className="travault-cinematic-sub">AI-Powered Travel Intelligence</p>
             </div>
 
-            {/* Phase 3: Profile Form */}
+            {/* ── Phase 3: Profile Form ── */}
             <div className="sequence-profile-container">
                 <form className="intro-profile-card" onSubmit={handleSubmit}>
                     <header className="intro-card-header">
-                        <h2>Initialize Your Identity</h2>
-                        <p>How should Travault address you?</p>
+                        <h2>Build Your Travel Identity</h2>
+                        <p>So TRAVAULT can personalize every recommendation for you</p>
                     </header>
 
                     <div className="intro-form-body">
+                        {/* Full Name */}
                         <div className="intro-input-group">
-                            <label>Full Name</label>
+                            <label>Your Name</label>
                             <input
                                 type="text"
                                 required
                                 value={formData.fullName}
                                 onChange={e => setFormData({ ...formData, fullName: e.target.value })}
-                                placeholder="e.g. Smith"
+                                placeholder="e.g. Libin"
                                 autoFocus
                             />
                         </div>
 
+                        {/* Native Place */}
                         <div className="intro-input-group">
-                            <label>Travel Preference</label>
+                            <label>Where are you from? <span style={{ opacity: 0.5, fontWeight: 400 }}>(Native city)</span></label>
+                            <input
+                                type="text"
+                                value={formData.nativePlace}
+                                onChange={e => setFormData({ ...formData, nativePlace: e.target.value })}
+                                placeholder="e.g. Chennai, Coimbatore, Madurai..."
+                            />
+                        </div>
+
+                        {/* Travel Type */}
+                        <div className="intro-input-group">
+                            <label>Who are you travelling with?</label>
+                            <div className="intro-travel-type-grid">
+                                {TRAVEL_TYPES.map(t => (
+                                    <button
+                                        key={t.value}
+                                        type="button"
+                                        className={`travel-type-btn ${formData.travelType === t.value ? 'active' : ''}`}
+                                        onClick={() => setFormData({ ...formData, travelType: t.value })}
+                                    >
+                                        <span className="tt-icon">{t.icon}</span>
+                                        <span className="tt-label">{t.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Budget Preference */}
+                        <div className="intro-input-group">
+                            <label>Budget Style</label>
                             <div className="intro-pref-options">
                                 <button
                                     type="button"
-                                    className={formData.preference === 'budget' ? 'active' : ''}
-                                    onClick={() => setFormData({ ...formData, preference: 'budget' })}
+                                    className={formData.budgetPreference === 'budget' ? 'active' : ''}
+                                    onClick={() => setFormData({ ...formData, budgetPreference: 'budget' })}
                                 >
                                     💰 Budget
                                 </button>
                                 <button
                                     type="button"
-                                    className={formData.preference === 'balanced' ? 'active' : ''}
-                                    onClick={() => setFormData({ ...formData, preference: 'balanced' })}
+                                    className={formData.budgetPreference === 'balanced' ? 'active' : ''}
+                                    onClick={() => setFormData({ ...formData, budgetPreference: 'balanced' })}
                                 >
                                     ✨ Balanced
                                 </button>
                                 <button
                                     type="button"
-                                    className={formData.preference === 'premium' ? 'active' : ''}
-                                    onClick={() => setFormData({ ...formData, preference: 'premium' })}
+                                    className={formData.budgetPreference === 'premium' ? 'active' : ''}
+                                    onClick={() => setFormData({ ...formData, budgetPreference: 'premium' })}
                                 >
                                     🏆 Premium
                                 </button>

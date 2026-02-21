@@ -1,4 +1,4 @@
-// Itinerary Service — orchestrates agents and DB access
+﻿// Itinerary Service â€” orchestrates agents and DB access
 // This is the ONLY place that calls multiple agents in sequence.
 //
 // Schema alignment:
@@ -14,7 +14,7 @@ const { calculateRisk } = require('../agents/riskAgent');
 const { scoreItinerary } = require('../agents/resilienceAgent');
 const { validateConstraints } = require('../agents/constraintAgent');
 
-// ── Fetch + Score ─────────────────────────────────────────────
+// â”€â”€ Fetch + Score â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /**
  * Fetch a trip from DB and attach a live resilience score.
@@ -31,7 +31,7 @@ async function getItineraryWithScore(id, context = {}) {
     return { ...itinerary, resilienceScore: score, scoreBreakdown: breakdown };
 }
 
-// ── Create ─────────────────────────────────────────────────────
+// â”€â”€ Create â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /**
  * Generate a new trip with deterministic scheduling.
@@ -39,8 +39,8 @@ async function getItineraryWithScore(id, context = {}) {
  * activity's duration + slackMinutes.
  *
  * Schema:
- *   - Trip row → trips table (title, start_date, end_date, user_id, status)
- *   - Activity rows → activities table (trip_id, name, order_index, start_time, etc.)
+ *   - Trip row â†’ trips table (title, start_date, end_date, user_id, status)
+ *   - Activity rows â†’ activities table (trip_id, name, order_index, start_time, etc.)
  *
  * @param {object} payload - { name, date, userId, activities[], startTime? }
  * @returns {object} Saved trip + activities + initial resilience score
@@ -52,7 +52,7 @@ async function generateItinerary(payload) {
         throw new Error('Trip must have a name and date');
     }
 
-    // ── Deterministic scheduling ──────────────────────────────────
+    // â”€â”€ Deterministic scheduling â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     let cursor = payload.startTime || '09:00';
 
     function addMinutes(timeStr, minutes) {
@@ -77,7 +77,7 @@ async function generateItinerary(payload) {
         return scheduled;
     });
 
-    // ── Constraint check before persisting ────────────────────────
+    // â”€â”€ Constraint check before persisting â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const proposedOrder = scheduledActivities.map((a) => a.id);
     const { valid, violations } = validateConstraints(proposedOrder, scheduledActivities);
 
@@ -88,7 +88,7 @@ async function generateItinerary(payload) {
         );
     }
 
-    // ── Persist trip row ───────────────────────────────────────────
+    // â”€â”€ Persist trip row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const tripPayload = {
         title: name,
         start_date: date,
@@ -98,10 +98,10 @@ async function generateItinerary(payload) {
     };
     const savedTrip = await supabaseService.createTrip(tripPayload);
 
-    // ── Persist activity rows ──────────────────────────────────────
+    // â”€â”€ Persist activity rows â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const savedActivities = await supabaseService.createActivities(savedTrip.id, scheduledActivities);
 
-    // ── Initial resilience score ───────────────────────────────────
+    // â”€â”€ Initial resilience score â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const risks = scheduledActivities.map((a) => calculateRisk(a, {}));
     const { score, breakdown } = scoreItinerary({ activities: scheduledActivities }, risks);
 
@@ -114,7 +114,7 @@ async function generateItinerary(payload) {
     };
 }
 
-// ── CITY_SPOTS: fallback static POI data with real coordinates ─────────────
+// â”€â”€ CITY_SPOTS: fallback static POI data with real coordinates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const CITY_SPOTS = {
     "Chennai": {
         "Marina Beach": { coords: [80.2824, 13.0491], desc: "The world's second-longest beach, offering stunning sunrise views and local street food stalls." },
@@ -148,7 +148,7 @@ const CITY_SPOTS = {
         "Perur Pateeswarar Temple": { coords: [76.9383, 11.0009], desc: "An ancient temple with fine Chola architecture." }
     },
     "Tanjavur": {
-        "Brihadeeswarar Temple": { coords: [79.1317, 10.7828], desc: "A UNESCO World Heritage site — a Chola masterpiece." },
+        "Brihadeeswarar Temple": { coords: [79.1317, 10.7828], desc: "A UNESCO World Heritage site â€” a Chola masterpiece." },
         "Tanjore Palace": { coords: [79.1324, 10.7854], desc: "A sprawling palace complex with art gallery and museum." },
         "Saraswathi Mahal Library": { coords: [79.1325, 10.7844], desc: "One of the oldest libraries in Asia." }
     },
@@ -229,7 +229,7 @@ const CITY_SPOTS = {
     }
 };
 
-// ── City ID prefix map for poi_dataset.json ───────────────────────────────
+// â”€â”€ City ID prefix map for poi_dataset.json â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function getCityPrefix(city) {
     const MAP = {
         'Chennai': 'poi_',
@@ -259,9 +259,88 @@ function getCityPrefix(city) {
     return MAP[city] || '';
 }
 
+// â”€â”€ Real-time Simulation Helpers (module-level) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+/** Simulate current weather for a city */
+function simulateWeather(city) {
+    const hour = new Date().getHours();
+    const COASTAL = ['Chennai', 'Mumbai', 'Kochi', 'North Goa', 'Rameswaram'];
+    const MOUNTAIN = ['Ooty', 'Kodaikanal', 'Munnar'];
+    const HOT_DRY = ['Jaipur', 'Agra', 'Varanasi', 'Aurangabad', 'Madurai'];
+
+    const isCoastal = COASTAL.some(c => city.toLowerCase().includes(c.toLowerCase()));
+    const isMountain = MOUNTAIN.some(c => city.toLowerCase().includes(c.toLowerCase()));
+    const isHot = HOT_DRY.some(c => city.toLowerCase().includes(c.toLowerCase()));
+
+    let conditions, rainP;
+    const rand = Math.random();
+
+    if (isMountain) {
+        if (hour >= 12 && hour <= 16) {
+            conditions = rand < 0.5 ? 'ðŸŒ§ Afternoon Drizzle' : 'ðŸŒ« Misty';
+            rainP = rand < 0.5 ? 0.65 : 0.35;
+        } else {
+            conditions = rand < 0.4 ? 'â˜ï¸ Partly Cloudy' : 'ðŸŒ¤ Clear & Cool';
+            rainP = 0.15;
+        }
+        return { conditions, rainP, tempC: Math.round(14 + Math.random() * 8), isHeat: false, isMountain: true };
+    }
+    if (isCoastal) {
+        conditions = rand < 0.3 ? 'â›ˆ Chance of Rain' : rand < 0.6 ? 'ðŸŒ¤ Sea Breeze' : 'â˜€ï¸ Sunny';
+        rainP = rand < 0.3 ? 0.6 : 0.15;
+        return { conditions, rainP, tempC: Math.round(28 + Math.random() * 6), isHeat: false, isMountain: false };
+    }
+    if (isHot) {
+        const isHeatTime = hour >= 12 && hour <= 16;
+        conditions = isHeatTime ? 'ðŸŒ¡ High Heat' : 'â˜€ï¸ Sunny';
+        rainP = 0.05;
+        return { conditions, rainP, tempC: Math.round(33 + Math.random() * 8), isHeat: isHeatTime, isMountain: false };
+    }
+    conditions = rand < 0.25 ? 'ðŸŒ¦ Partly Rainy' : rand < 0.55 ? 'â›… Partly Cloudy' : 'â˜€ï¸ Clear';
+    rainP = rand < 0.25 ? 0.55 : 0.1;
+    return { conditions, rainP, tempC: Math.round(24 + Math.random() * 8), isHeat: false, isMountain: false };
+}
+
+/** Simulate crowd level (peak/off-peak) for a POI at given slot */
+function simulateCrowd(poi, slotIndex) {
+    const crowdBase = poi.crowd_sensitivity || 0.5;
+    const slotMultiplier = [0.6, 1.0, 0.9, 0.8][slotIndex % 4];
+    const raw = crowdBase * slotMultiplier;
+    if (raw > 0.8) return { level: 'High Crowd ðŸ”´', pct: Math.round(raw * 100), est_wait_min: Math.round(raw * 30) };
+    if (raw > 0.5) return { level: 'Moderate ðŸŸ¡', pct: Math.round(raw * 100), est_wait_min: Math.round(raw * 15) };
+    return { level: 'Low Crowd ðŸŸ¢', pct: Math.round(raw * 100), est_wait_min: 0 };
+}
+
+/** Simulate transit delay */
+function simulateTransit(city) {
+    const METRO_DELAY = ['Chennai', 'Mumbai', 'Bengaluru', 'Delhi'];
+    const isMetro = METRO_DELAY.some(c => city.toLowerCase().includes(c.toLowerCase()));
+    const delayMin = Math.floor(Math.random() * (isMetro ? 25 : 12));
+    const status = delayMin > 15 ? 'ðŸš¦ Heavy Traffic' : delayMin > 8 ? 'âš ï¸ Minor Delay' : 'âœ… Clear Route';
+    return { delay_min: delayMin, status };
+}
+
+/** Build a personalized activity description */
+function buildActivityDesc(poi, profile, citySpots, cityDisplayName) {
+    const base = poi.desc || citySpots?.[poi.name]?.desc
+        || `Explore ${poi.name} â€” a must-visit destination in ${cityDisplayName}.`;
+    if (!profile) return base;
+    const extras = [];
+    if (profile.travelType === 'couple' && poi.category !== 'food') extras.push('Perfect for a romantic outing.');
+    if (profile.travelType === 'group' || profile.travelType === 'friends') extras.push('Great for group exploration!');
+    if (profile.travelType === 'solo') extras.push('Best explored at your own pace.');
+    if (profile.nativePlace && poi.category === 'food') {
+        extras.push(`If you enjoy ${profile.nativePlace}-style cuisine, ask the locals for recommendations.`);
+    }
+    if (profile.budgetPreference === 'budget' && poi.cost_level === 'free') extras.push('Entry is free â€” great for budget travellers!');
+    if (profile.budgetPreference === 'premium' && poi.cost_level !== 'free') extras.push('Book premium guide service for the full experience.');
+    return extras.length ? `${base} ${extras[0]}` : base;
+}
+
 /**
- * Generate a plan based on user intent using poi_dataset.json for rich POI data.
- * Falls back to CITY_SPOTS for cities not yet in poi_dataset.
+ * Generate a day-wise plan from parsed user intent.
+ * Uses poi_dataset.json as primary source with fallback to CITY_SPOTS.
+ * Adds real-time weather, crowd, and transit simulations per activity.
  * @param {object} intent - { city, start_date, end_date, travel_style, group_type, pace, ... }
  */
 async function generatePlanFromIntent(intent) {
@@ -271,53 +350,77 @@ async function generatePlanFromIntent(intent) {
         end_date,
         preferred_spots = [],
         excluded_spots = [],
-        ai_comment,
         food_preference,
         pace,
+        budget,
         positional_overrides = []
     } = intent;
 
+    const userProfile = intent.userProfile || null;
     const activeCity = (city || 'Chennai').trim();
     console.log(`[ItineraryService] Generating plan for city: ${activeCity} (poi_dataset)`);
 
-    // ── Load data files ────────────────────────────────────────────
+    // â”€â”€ Load ALL data files â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const ALL_POIS = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/poi_dataset.json'), 'utf8'));
     const nearby = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/nearby.json'), 'utf8'));
     const destinations = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/destinations.json'), 'utf8'));
 
-    // ── Find city in poi_dataset (match by name, cluster prefix, or poi_id prefix) ──
     const cityLower = activeCity.toLowerCase();
 
-    // Better city matching: try to find a "prefix" or a canonical city name that matches
+    // â”€â”€ Improved city matching â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     let matchedCity = activeCity;
-    const allKnownCities = Object.keys(CITY_SPOTS);
-    const fuzzyMatch = allKnownCities.find(c =>
-        c.toLowerCase().includes(cityLower) || cityLower.includes(c.toLowerCase())
+    const citySpotKey = Object.keys(CITY_SPOTS).find(k =>
+        k.toLowerCase() === cityLower ||
+        k.toLowerCase().includes(cityLower) ||
+        cityLower.includes(k.toLowerCase())
     );
-    if (fuzzyMatch) matchedCity = fuzzyMatch;
+    if (citySpotKey) matchedCity = citySpotKey;
 
-    const prefix = getCityPrefix(matchedCity);
-    const cityPOIs = ALL_POIS.filter(poi =>
-        (prefix && poi.poi_id?.startsWith(prefix)) ||
-        (poi.cluster || '').toLowerCase().includes(cityLower) ||
-        (poi.cluster || '').toLowerCase().includes(matchedCity.toLowerCase())
-    );
+    const prefixMap = {
+        'Chennai': 'poi_', 'Madurai': 'mdu_', 'Coimbatore': 'cbe_', 'Tanjavur': 'tjv_',
+        'Tanjore': 'tjv_', 'Kanchipuram': 'knc_', 'Ooty': 'ooty_', 'Kodaikanal': 'kdk_',
+        'Rameswaram': 'rmw_', 'Jaipur': 'jpr_', 'Udaipur': 'udr_', 'Kochi': 'kch_',
+        'Munnar': 'mun_', 'Bengaluru': 'blr_', 'Bangalore': 'blr_', 'Mysuru': 'mys_',
+        'Mysore': 'mys_', 'Mumbai': 'mum_', 'Agra': 'agr_', 'Varanasi': 'var_',
+        'North Goa': 'goa_', 'Goa': 'goa_', 'Aurangabad': 'aur_',
+    };
+    if (!citySpotKey) {
+        const prefixKey = Object.keys(prefixMap).find(k =>
+            k.toLowerCase() === cityLower ||
+            k.toLowerCase().includes(cityLower) ||
+            cityLower.includes(k.toLowerCase().split(' ')[0])
+        );
+        if (prefixKey) matchedCity = prefixKey;
+    }
 
-    // ── Find city display name from destinations.json (for nearby food lookup) ──
+    const prefix = prefixMap[matchedCity] || '';
+
+    // â”€â”€ Fetch POIs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    let cityPOIs = ALL_POIS.filter(poi => {
+        const clusterMatch = (poi.cluster || '').toLowerCase().includes(cityLower) ||
+            (poi.cluster || '').toLowerCase().includes(matchedCity.toLowerCase());
+        const prefixMatch = prefix && poi.poi_id?.startsWith(prefix);
+        const cityFieldMatch = (poi.city || '').toLowerCase().includes(cityLower);
+        return clusterMatch || prefixMatch || cityFieldMatch;
+    });
+
+    // â”€â”€ Destinations lookup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     let cityDisplayName = matchedCity;
     let stateName = '';
-    const cityMatchingLower = matchedCity.toLowerCase();
     for (const [state, data] of Object.entries(destinations.India)) {
-        const found = data.major_cities?.find(c => c.city.toLowerCase() === cityMatchingLower);
+        const found = data.major_cities?.find(c =>
+            c.city.toLowerCase() === matchedCity.toLowerCase() ||
+            c.city.toLowerCase() === cityLower
+        );
         if (found) { cityDisplayName = found.city; stateName = state; break; }
     }
 
-
-    // ── Fallback: build POIs from CITY_SPOTS if poi_dataset has none ──
-    const citySpots = CITY_SPOTS[cityDisplayName] || CITY_SPOTS[activeCity] || {};
+    // â”€â”€ Fallback: CITY_SPOTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    const citySpots = CITY_SPOTS[cityDisplayName] || CITY_SPOTS[matchedCity] || CITY_SPOTS[activeCity] || {};
     let workingPOIs;
 
     if (cityPOIs.length === 0) {
+        console.log(`[ItineraryService] No POIs in dataset for "${activeCity}" â€” using CITY_SPOTS fallback`);
         workingPOIs = Object.entries(citySpots).map(([name, info]) => ({
             poi_id: `synth_${name.replace(/ /g, '_')}`,
             name,
@@ -333,50 +436,51 @@ async function generatePlanFromIntent(intent) {
             desc: info.desc
         }));
     } else {
-        workingPOIs = cityPOIs;
+        workingPOIs = cityPOIs.map(poi => ({
+            ...poi,
+            desc: poi.desc || citySpots[poi.name]?.desc || null
+        }));
     }
 
     if (workingPOIs.length === 0) {
-        throw new Error(`City "${activeCity}" not found. Supported: Chennai, Madurai, Ooty, Jaipur, Mumbai, and more.`);
+        throw new Error(`City "${activeCity}" not found in our database. Supported: Chennai, Ooty, Madurai, Jaipur, Mumbai, Kochi, Goa and more.`);
     }
 
-    // ── Filter exclusions ──────────────────────────────────────────
+    // â”€â”€ Simulations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    const weather = simulateWeather(matchedCity);
+    const transit = simulateTransit(matchedCity);
+
+    console.log(`[ItineraryService] Weather for ${matchedCity}: ${weather.conditions}, Rain: ${weather.rainP}`);
+
+    // â”€â”€ Filter exclusions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     let filteredPOIs = workingPOIs.filter(p =>
         !excluded_spots.some(ex => p.name.toLowerCase().includes(ex.toLowerCase()))
     );
 
-    // ── Simulate Smart Scenarios (Hackathon Demo Logic) ───────────
-    const SCENARIOS = ['Clear', 'Partly Cloudy', 'Chance of Rain', 'High UV'];
-    const currentScenario = SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)];
-    const isRainy = currentScenario === 'Chance of Rain';
-
-    // ── Sort & Filters (Weather/Crowd Aware) ──────────────────────
+    // â”€â”€ Smart Sort â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const bestTimeScore = { morning: 3, afternoon: 2, evening: 1, full_day: 0 };
     filteredPOIs.sort((a, b) => {
-        // Boost non-weather-sensitive if it's rainy
-        const aWeatherBoost = (isRainy && !a.weather_sensitive) ? 5 : 0;
-        const bWeatherBoost = (isRainy && !b.weather_sensitive) ? 5 : 0;
-
+        const aWeatherBoost = (weather.rainP > 0.5 && !a.weather_sensitive) ? 8 : 0;
+        const bWeatherBoost = (weather.rainP > 0.5 && !b.weather_sensitive) ? 8 : 0;
         const aPref = preferred_spots.some(sp => a.name.toLowerCase().includes(sp.toLowerCase())) ? 10 : 0;
         const bPref = preferred_spots.some(sp => b.name.toLowerCase().includes(sp.toLowerCase())) ? 10 : 0;
-
-        return (bPref + bWeatherBoost - (aPref + aWeatherBoost)) || ((bestTimeScore[b.best_time] || 0) - (bestTimeScore[a.best_time] || 0));
+        const aFree = (budget === 'LOW' || budget === 'budget') && a.cost_level === 'free' ? 3 : 0;
+        const bFree = (budget === 'LOW' || budget === 'budget') && b.cost_level === 'free' ? 3 : 0;
+        return (bPref + bWeatherBoost + bFree - (aPref + aWeatherBoost + aFree)) ||
+            ((bestTimeScore[b.best_time] || 0) - (bestTimeScore[a.best_time] || 0));
     });
 
-    // ── Build Smart Advice ────────────────────────────────────────
-    let smartAdvice = `I've optimized your ${matchedCity} trip! `;
-    if (isRainy) {
-        smartAdvice += "I noted a chance of rain, so I prioritized indoor cultural spots to keep you dry. ";
-    } else {
-        smartAdvice += `The weather looks ${currentScenario.toLowerCase()}, perfect for outdoor exploration. `;
-    }
-    const highCrowdSpots = filteredPOIs.filter(p => (p.crowd_sensitivity || 0) > 0.8).length;
-    if (highCrowdSpots > 0) {
-        smartAdvice += "A few spots might be busy; I've slotted them for the best possible hours to beat the crowds.";
-    }
+    // â”€â”€ Build smart advice â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    let smartAdvice = `I've built your ${matchedCity} trip! `;
+    smartAdvice += `Current conditions: ${weather.conditions}, ${weather.tempC}Â°C. `;
+    if (weather.rainP > 0.5) smartAdvice += `Chance of rain detected â€” I've prioritized indoor spots for the afternoon. `;
+    else if (weather.isHeat) smartAdvice += `Heat advisory â€” outdoor visits scheduled in the cooler morning hours. `;
+    if (transit.delay_min > 8) smartAdvice += `Note: ${transit.status} â€” I've added extra buffer time for travel. `;
+    const highCrowd = filteredPOIs.filter(p => (p.crowd_sensitivity || 0) > 0.8).length;
+    if (highCrowd > 0) smartAdvice += `${highCrowd} high-crowd spot(s) scheduled at low-traffic hours.`;
+    if (userProfile?.fullName) smartAdvice = `Hey ${userProfile.fullName}! ` + smartAdvice;
 
-
-    // ── Day count ──────────────────────────────────────────────────
+    // â”€â”€ Day loop â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const start = new Date(start_date || new Date().toISOString().split('T')[0]);
     const end = new Date(end_date || new Date(start.getTime() + 2 * 86400000).toISOString().split('T')[0]);
     const numDays = Math.max(1, Math.ceil(Math.abs(end - start) / 86400000) + 1);
@@ -393,7 +497,6 @@ async function generatePlanFromIntent(intent) {
         const dayOverrides = positional_overrides.filter(o => o.day === dayNumber);
         const dayActivities = [];
 
-        // Apply positional overrides
         dayOverrides.forEach(({ spot, index }) => {
             const idx = (index || 1) - 1;
             const poi = filteredPOIs.find(p => p.name.toLowerCase() === spot.toLowerCase());
@@ -407,42 +510,48 @@ async function generatePlanFromIntent(intent) {
 
         if (dayPOIs.length === 0) break;
 
-        // Helper: get nearby food name
         const getFood = (poiName) => {
             const foodList = nearby[stateName]?.[cityDisplayName]?.[poiName]?.nearby_food || [];
             if (food_preference && foodList.length > 0) {
-                const pref = food_preference.toLowerCase();
-                const matched = foodList.filter(f => f.toLowerCase().includes(pref));
+                const matched = foodList.filter(f => f.toLowerCase().includes(food_preference.toLowerCase()));
                 if (matched.length > 0) return matched[Math.floor(Math.random() * matched.length)];
             }
             return foodList.length > 0 ? foodList[Math.floor(Math.random() * foodList.length)] : 'Local Restaurant';
         };
 
-        // Helper: format duration
         const durStr = (min) => {
             if (!min) return '1.5 hr';
             const h = Math.floor(min / 60), m = min % 60;
             return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h} hr`) : `${m} min`;
         };
 
-        // Breakfast
+        // â”€â”€ Breakfast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         dayActivities.push({
             id: `food-b-${Date.now()}-${i}`,
             name: `${getFood(dayPOIs[0]?.name)} (Breakfast)`,
             category: 'food',
             time: '08:00 AM',
             duration: '1 hr',
-            description: 'Start your day with a traditional breakfast at a local favourite.',
+            description: `Start your day with a traditional breakfast at a local favourite in ${cityDisplayName}.`,
             coords: [dayPOIs[0]?.lng || 80.2707, dayPOIs[0]?.lat || 13.0827],
+            live_weather: weather.conditions,
+            crowd_level: 'Low Crowd ðŸŸ¢',
+            transit_status: transit.status,
             nearby_food: [], nearby_accommodation: []
         });
 
+        // â”€â”€ Main Attractions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         dayPOIs.forEach((poi, idx) => {
             const coords = [poi.lng, poi.lat];
             const nearbyInfo = nearby[stateName]?.[cityDisplayName]?.[poi.name] || {};
             const rawDur = Math.round((poi.avg_duration_min || 90) * paceMult);
-            const desc = poi.desc || citySpots[poi.name]?.desc
-                || `A top-rated destination in ${cityDisplayName}. Discover local heritage and culture.`;
+            const desc = buildActivityDesc(poi, userProfile, citySpots, cityDisplayName);
+            const crowd = simulateCrowd(poi, idx);
+
+            let activityDesc = desc;
+            if (weather.rainP > 0.6 && idx >= 1 && poi.weather_sensitive) {
+                activityDesc = `âš¡ Rain advisory: ${activityDesc} Consider carrying an umbrella or visit the indoor sections first.`;
+            }
 
             dayActivities.push({
                 id: `act-${Date.now()}-${i}-${idx}`,
@@ -450,17 +559,24 @@ async function generatePlanFromIntent(intent) {
                 category: poi.category || 'attraction',
                 time: SLOTS[idx] || SLOTS[SLOTS.length - 1],
                 duration: durStr(rawDur),
-                description: desc,
+                description: activityDesc,
                 coords,
                 best_time: poi.best_time,
                 crowd_sensitivity: poi.crowd_sensitivity,
                 weather_sensitive: poi.weather_sensitive,
                 cost_level: poi.cost_level,
+                live_weather: weather.conditions,
+                weather_temp: `${weather.tempC}Â°C`,
+                crowd_level: crowd.level,
+                crowd_pct: crowd.pct,
+                est_wait_min: crowd.est_wait_min,
+                transit_status: transit.status,
+                transit_delay_min: transit.delay_min,
                 nearby_food: nearbyInfo.nearby_food || [],
                 nearby_accommodation: nearbyInfo.nearby_accommodation || []
             });
 
-            // Lunch after 1st attraction
+            // â”€â”€ Lunch after 1st attraction â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             if (idx === 0) {
                 dayActivities.push({
                     id: `food-l-${Date.now()}-${i}`,
@@ -468,14 +584,17 @@ async function generatePlanFromIntent(intent) {
                     category: 'food',
                     time: '12:00 PM',
                     duration: pace === 'slow' ? '1.5 hr' : '1 hr',
-                    description: 'Relax and enjoy local delicacies for lunch.',
+                    description: `Relax and enjoy local delicacies for lunch in ${cityDisplayName}.`,
                     coords,
+                    live_weather: weather.conditions,
+                    crowd_level: 'Moderate ðŸŸ¡',
+                    transit_status: transit.status,
                     nearby_food: [], nearby_accommodation: []
                 });
             }
         });
 
-        // Dinner
+        // â”€â”€ Dinner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         const lastPOI = dayPOIs[dayPOIs.length - 1];
         dayActivities.push({
             id: `food-d-${Date.now()}-${i}`,
@@ -483,14 +602,18 @@ async function generatePlanFromIntent(intent) {
             category: 'food',
             time: '07:30 PM',
             duration: '1.5 hr',
-            description: "End your day with a satisfying dinner at a local favourite.",
+            description: `End your day with a satisfying dinner at a ${cityDisplayName} favourite.`,
             coords: [lastPOI?.lng || 80.2707, lastPOI?.lat || 13.0827],
+            live_weather: weather.conditions,
+            crowd_level: 'Moderate ðŸŸ¡',
+            transit_status: transit.status,
             nearby_food: [], nearby_accommodation: []
         });
 
         days.push({
             label: `Day ${dayNumber}`,
             date: new Date(start.getTime() + i * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+            weather_summary: weather.conditions,
             activities: dayActivities
         });
     }
@@ -504,9 +627,20 @@ async function generatePlanFromIntent(intent) {
         cityName: cityDisplayName,
         days,
         center,
-        aiComment: smartAdvice
+        aiComment: smartAdvice,
+        live_intel: {
+            weather: weather.conditions,
+            temp: `${weather.tempC}Â°C`,
+            rain_probability: `${Math.round(weather.rainP * 100)}%`,
+            transit: transit.status,
+            transit_delay: `${transit.delay_min} min`,
+        }
     };
 }
+
+
+
+
 
 
 async function getCityData(city) {
@@ -519,7 +653,7 @@ async function getCityData(city) {
     return null;
 }
 
-// ── Update ─────────────────────────────────────────────────────
+// â”€â”€ Update â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 async function createItinerary(data) {
     return supabaseService.createTrip(data);
@@ -536,3 +670,4 @@ module.exports = {
     updateItinerary,
     generatePlanFromIntent,
 };
+

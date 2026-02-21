@@ -5,19 +5,9 @@ interface ChatSidebarProps {
     onUpdatePlan: (newIntent: any) => void;
     initialQuery?: string;
     currentIntent?: any;
-    itinerary?: any; // Full itinerary object for context
+    itinerary?: any;
 }
 
-
-const SUGGESTIONS = [
-    "Add Marina Beach",
-    "Show historical places",
-    "Make it a budget trip",
-    "I'm feeling adventurous",
-    "Remove the first activity"
-];
-
-// Keywords that signal the user wants to change the plan (triggers parseIntent + regenerate)
 const PLAN_CHANGE_KEYWORDS = [
     'add', 'remove', 'delete', 'change', 'update', 'replace', 'swap',
     'budget', 'luxury', 'slow', 'fast', 'adventur', 'relax', 'romantic',
@@ -31,30 +21,58 @@ function isPlanChangeRequest(text: string): boolean {
     return PLAN_CHANGE_KEYWORDS.some(kw => lower.includes(kw));
 }
 
+/** Build dynamic quick-chip suggestions based on the current city */
+function buildSuggestions(cityName?: string): string[] {
+    const city = cityName || 'your destination';
+    return [
+        `What's the weather like in ${city}?`,
+        `Best local food in ${city}`,
+        `Add a scenic viewpoint`,
+        `Switch to budget restaurants`,
+        `What time does Day 1 start?`,
+    ];
+}
+
 export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIntent, itinerary }: ChatSidebarProps) {
-    // Generate a concise summary of the plan for LLM context
+    // ── Resolved city from the ACTUAL itinerary (fixes Chennai bug) ──
+    const resolvedCity = itinerary?.cityName || currentIntent?.city || '';
+
+    // Build a readable plan summary for LLM context
     const getItinerarySummary = () => {
-        if (!itinerary || !itinerary.days) return '';
-        return itinerary.days.map((day: any) => {
-            const activities = day.activities.map((act: any) => `- ${act.time}: ${act.name} (${act.duration})`).join('\n');
-            return `--- ${day.label} (${day.date}) ---\n${activities}`;
-        }).join('\n\n');
+        if (!itinerary?.days) return '';
+        const lines: string[] = [`Trip to ${resolvedCity}.`];
+        itinerary.days.forEach((day: any) => {
+            lines.push(`--- ${day.label} (${day.date}) ---`);
+            day.activities.forEach((act: any) => lines.push(`  • ${act.time}: ${act.name} (${act.duration})`));
+        });
+        return lines.join('\n');
     };
 
-    // Load chat history from sessionStorage or start fresh
+    // Build a weather/crowd context string from the itinerary metadata if available
+    const getLiveContext = () => {
+        const profile = (() => {
+            try { return JSON.parse(sessionStorage.getItem('travault_profile') || '{}'); } catch { return {}; }
+        })();
+        const parts: string[] = [];
+        if (profile.fullName) parts.push(`Traveller: ${profile.fullName}`);
+        if (profile.travelType) parts.push(`Travel type: ${profile.travelType}`);
+        if (profile.nativePlace) parts.push(`Native: ${profile.nativePlace}`);
+        if (profile.budgetPreference) parts.push(`Budget: ${profile.budgetPreference}`);
+        return parts.join(', ');
+    };
+
     const [messages, setMessages] = useState<{ role: 'user' | 'ai'; text: string }[]>(() => {
         const saved = sessionStorage.getItem('travault_chat_history');
         if (saved) return JSON.parse(saved);
-
-        const initialMessages: { role: 'user' | 'ai'; text: string }[] = [];
-        if (initialQuery) {
-            initialMessages.push({ role: 'user', text: initialQuery });
-        }
-        initialMessages.push({
+        const initial: { role: 'user' | 'ai'; text: string }[] = [];
+        if (initialQuery) initial.push({ role: 'user', text: initialQuery });
+        initial.push({
             role: 'ai',
-            text: "Hi! I've built your itinerary. I can add spots, remove activities, or change the vibe. What's on your mind?"
+            text: resolvedCity
+                ? `Hi! I've built your ${resolvedCity} itinerary. I can add spots, remove activities, swap restaurants, or answer any questions. What's on your mind?`
+                : "Hi! I've built your itinerary. I can add spots, remove activities, or change the vibe. What's on your mind?"
         });
-        return initialMessages;
+        return initial;
     });
 
     const [query, setQuery] = useState('');
@@ -63,12 +81,11 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
     const recognitionRef = useRef<any>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
 
-    // Persist messages whenever they change
+    const suggestions = buildSuggestions(resolvedCity);
+
     useEffect(() => {
         sessionStorage.setItem('travault_chat_history', JSON.stringify(messages));
-        if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-        }
+        if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }, [messages]);
 
     useEffect(() => {
@@ -79,14 +96,10 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
         rec.interimResults = true;
         rec.lang = 'en-IN';
         rec.onresult = (e: any) => {
-            const transcript = Array.from(e.results as any[])
-                .map((r: any) => r[0].transcript)
-                .join('');
+            const transcript = Array.from(e.results as any[]).map((r: any) => r[0].transcript).join('');
             setQuery(transcript);
         };
-        rec.onend = () => {
-            setIsListening(false);
-        };
+        rec.onend = () => setIsListening(false);
         recognitionRef.current = rec;
     }, []);
 
@@ -100,25 +113,31 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
 
         try {
             if (isPlanChangeRequest(textToSend)) {
-                // ── Plan modification: parse intent → regenerate the plan ──
+                // Re-parse intent and regenerate the plan
                 const data = await api.parseIntent({
                     transcript: textToSend,
-                    previousIntent: currentIntent
+                    previousIntent: { ...currentIntent, city: resolvedCity }
                 }) as any;
 
                 const aiComment = data.intent?.ai_comment && data.intent.ai_comment !== "I've updated your plan!"
                     ? data.intent.ai_comment
-                    : "Done! I've updated your plan based on that. Anything else you'd like to tweak?";
+                    : `Done! I've updated your ${resolvedCity} plan. Anything else you'd like to adjust?`;
 
                 setMessages(prev => [...prev, { role: 'ai', text: aiComment }]);
-                onUpdatePlan(data.intent);
+                onUpdatePlan({ ...data.intent, city: resolvedCity });
             } else {
-                // ── Casual conversation: free-text Ollama response ──
+                // Casual travel conversation with full context
+                const liveCtx = getLiveContext();
+                const summary = getItinerarySummary();
+
                 const data = await api.chatWithAssistant({
                     message: textToSend,
                     context: {
-                        ...currentIntent,
-                        itinerarySummary: getItinerarySummary()
+                        city: resolvedCity,
+                        days: itinerary?.days?.length,
+                        itinerarySummary: summary
+                            ? (liveCtx ? `${liveCtx}\n\n${summary}` : summary)
+                            : liveCtx
                     }
                 }) as any;
 
@@ -139,26 +158,20 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
     const toggleVoice = () => {
         const rec = recognitionRef.current;
         if (!rec) return;
-        if (isListening) {
-            rec.stop();
-        } else {
-            setQuery('');
-            rec.start();
-            setIsListening(true);
-        }
+        if (isListening) { rec.stop(); } else { setQuery(''); rec.start(); setIsListening(true); }
     };
 
     return (
         <div className="chat-sidebar glassy-panel">
             <div className="chat-header">
-                <h3><span className="ai-icon">✨</span> Travel Assistant</h3>
+                <h3><span className="ai-icon">✨</span> Travel Assistant
+                    {resolvedCity && <span className="chat-city-tag">{resolvedCity}</span>}
+                </h3>
             </div>
             <div className="chat-messages" ref={scrollRef}>
                 {messages.map((m, i) => (
                     <div key={i} className={`message ${m.role} ${i === messages.length - 1 ? 'fade-in' : ''}`}>
-                        <div className="message-bubble">
-                            {m.text}
-                        </div>
+                        <div className="message-bubble">{m.text}</div>
                     </div>
                 ))}
                 {isLoading && (
@@ -173,7 +186,7 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
                 <div className="chat-input-container glass-inner-sidebar">
                     <input
                         type="text"
-                        placeholder={isListening ? '🎙 Listening...' : 'Ask me anything about your trip...'}
+                        placeholder={isListening ? '🎙 Listening...' : `Ask about your ${resolvedCity || 'trip'}...`}
                         value={query}
                         onChange={e => setQuery(e.target.value)}
                         onKeyDown={e => e.key === 'Enter' && handleSend()}
@@ -184,13 +197,13 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
                         <button className={`voice-btn ${isListening ? 'active' : ''}`} onClick={toggleVoice} title="Voice Input">
                             <MicIcon />
                         </button>
-                        <button className="send-btn" onClick={() => handleSend()} disabled={isLoading || !query.trim()} title="Send Message">
+                        <button className="send-btn" onClick={() => handleSend()} disabled={isLoading || !query.trim()} title="Send">
                             <SendIcon />
                         </button>
                     </div>
                 </div>
                 <div className="suggestion-row">
-                    {SUGGESTIONS.map(s => (
+                    {suggestions.map(s => (
                         <button key={s} className="chip" onClick={() => handleSend(s)} disabled={isLoading}>
                             {s}
                         </button>
