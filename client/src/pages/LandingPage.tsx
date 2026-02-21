@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MapboxBackground from '../components/MapboxBackground';
+import { api } from '../services/api';
 
 const SUGGESTIONS = [
     'Trip to Chennai from Oct 2–4',
@@ -33,8 +34,6 @@ function useCyclingPlaceholder(items: string[], speed = 65, pause = 2200) {
 
     return text;
 }
-
-
 
 // ── Feature icons (duotone style) ──────────────────────────────
 const FEATURES = [
@@ -83,53 +82,90 @@ const FEATURES = [
     },
 ];
 
+// ── Intent type ─────────────────────────────────────────────────
+interface TripIntent {
+    city: string | null;
+    start_date: string | null;
+    end_date: string | null;
+    group_type: string | null;
+    travel_style: string | null;
+    confidence: number;
+}
+
 // ── Main Landing Page ───────────────────────────────────────────
 export default function LandingPage() {
     const navigate = useNavigate();
     const [query, setQuery] = useState('');
     const [isListening, setIsListening] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const [loadingMsg, setLoadingMsg] = useState('');
     const [error, setError] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
     const recognitionRef = useRef<any>(null);
     const placeholder = useCyclingPlaceholder(SUGGESTIONS);
 
+    // ── Voice mic setup ─────────────────────────────────────────
     useEffect(() => {
         const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-        if (SR) {
-            const rec = new SR();
-            rec.continuous = false;
-            rec.interimResults = true;
-            rec.lang = 'en-IN';
-            rec.onresult = (e: any) => {
-                const transcript = Array.from(e.results as any[])
-                    .map((r: any) => r[0].transcript)
-                    .join('');
-                setQuery(transcript);
-            };
-            rec.onend = () => setIsListening(false);
-            recognitionRef.current = rec;
-        }
+        if (!SR) return;
+        const rec = new SR();
+        rec.continuous = false;
+        rec.interimResults = true;
+        rec.lang = 'en-IN';
+        rec.onresult = (e: any) => {
+            const transcript = Array.from(e.results as any[])
+                .map((r: any) => r[0].transcript)
+                .join('');
+            setQuery(transcript);
+        };
+        // When mic stops → auto-submit if we got something
+        rec.onend = () => {
+            setIsListening(false);
+            setQuery(prev => { void runGenerate(prev); return prev; });
+        };
+        recognitionRef.current = rec;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const toggleVoice = () => {
         const rec = recognitionRef.current;
-        if (!rec) return;
+        if (!rec) { setError('Voice not supported in this browser. Use Chrome or Edge.'); return; }
         if (isListening) { rec.stop(); setIsListening(false); }
-        else { rec.start(); setIsListening(true); }
+        else { setQuery(''); setError(''); rec.start(); setIsListening(true); }
     };
 
-    const handleGenerate = async () => {
-        const trimmed = query.trim();
+    // ── Core generate → parse intent → navigate ─────────────────
+    const runGenerate = async (text: string) => {
+        const trimmed = text.trim();
         if (!trimmed) { setError('Please describe your trip first.'); inputRef.current?.focus(); return; }
         setError('');
         setIsLoading(true);
-        sessionStorage.setItem('travault_query', trimmed);
-        await new Promise(r => setTimeout(r, 900));
-        setIsLoading(false);
-        navigate('/itinerary');
+        setLoadingMsg('Parsing your trip…');
+
+        try {
+            const data = await api.parseIntent({ transcript: trimmed }) as { intent: TripIntent; transcript: string };
+
+            // Store both raw query and structured intent for PlannerPage to consume
+            sessionStorage.setItem('travault_query', trimmed);
+            sessionStorage.setItem('travault_intent', JSON.stringify(data.intent));
+
+            setLoadingMsg('Building your itinerary…');
+            await new Promise(r => setTimeout(r, 400)); // brief UX beat
+
+            navigate('/itinerary');
+        } catch (err) {
+            // Intent parse failed — still navigate but without structured intent
+            console.warn('[LandingPage] Intent parse failed, continuing anyway:', err);
+            sessionStorage.setItem('travault_query', trimmed);
+            sessionStorage.removeItem('travault_intent');
+            navigate('/itinerary');
+        } finally {
+            setIsLoading(false);
+            setLoadingMsg('');
+        }
     };
 
+    const handleGenerate = () => void runGenerate(query);
     const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') handleGenerate(); };
 
     return (
@@ -199,17 +235,19 @@ export default function LandingPage() {
                                 value={query}
                                 onChange={e => { setQuery(e.target.value); setError(''); }}
                                 onKeyDown={handleKeyDown}
-                                placeholder={placeholder || 'Describe your trip…'}
+                                placeholder={isListening ? '🎙 Listening…' : (placeholder || 'Describe your trip…')}
                                 autoComplete="off"
                                 spellCheck={false}
+                                disabled={isLoading}
                             />
 
                             {/* Voice btn */}
                             <button
                                 className={`voice-btn ${isListening ? 'voice-btn--active' : ''}`}
                                 onClick={toggleVoice}
-                                title={isListening ? 'Stop' : 'Speak your trip'}
+                                title={isListening ? 'Stop listening' : 'Speak your trip'}
                                 type="button"
+                                disabled={isLoading}
                             >
                                 {isListening ? <MicOnIcon /> : <MicOffIcon />}
                             </button>
@@ -218,17 +256,17 @@ export default function LandingPage() {
                             <button
                                 className={`generate-btn ${isLoading ? 'generate-btn--loading' : ''}`}
                                 onClick={handleGenerate}
-                                disabled={isLoading}
+                                disabled={isLoading || isListening}
                                 type="button"
                             >
                                 {isLoading
-                                    ? <span className="btn-spinner" />
+                                    ? <><span className="btn-spinner" /><span style={{ fontSize: 12, opacity: 0.85 }}>{loadingMsg}</span></>
                                     : <><span>Generate Plan</span><ArrowIcon /></>
                                 }
                             </button>
                         </div>
 
-                        {error && <p className="input-error">{error}</p>}
+                        {error && <p className="input-error">⚠ {error}</p>}
 
                         {/* Suggestion chips */}
                         <div className="suggestions">
@@ -239,6 +277,7 @@ export default function LandingPage() {
                                     className="chip"
                                     onClick={() => { setQuery(s); inputRef.current?.focus(); }}
                                     type="button"
+                                    disabled={isLoading}
                                 >
                                     {s}
                                 </button>
