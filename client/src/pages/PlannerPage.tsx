@@ -1,9 +1,11 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { generateItinerary, Activity } from '../data/mockItinerary';
 import DayTabs from '../components/planner/DayTabs';
 import ItineraryTimeline from '../components/planner/ItineraryTimeline';
 import ItineraryMap from '../components/planner/ItineraryMap';
 import ConfirmBar from '../components/planner/ConfirmBar';
+import EditActivityModal from '../components/planner/EditActivityModal';
 import ChatSidebar from '../components/planner/ChatSidebar';
 import ChangePlanModal from '../components/planner/ChangePlanModal';
 import { api } from '../services/api';
@@ -13,9 +15,13 @@ export default function PlannerPage() {
     const rawQuery = sessionStorage.getItem('travault_query') ?? 'Trip to Chennai';
     const storedIntent = JSON.parse(sessionStorage.getItem('travault_intent') ?? '{}');
 
-    const [itinerary, setItinerary] = useState<any>(null);
-    const [currentIntent, setCurrentIntent] = useState<any>(storedIntent);
-    const [isLoading, setIsLoading] = useState(true);
+    const initialData = useMemo(() => generateItinerary(query), [query]);
+
+    // Dynamic itinerary state
+    const [itineraryDays, setItineraryDays] = useState(initialData.days);
+    const [cityName] = useState(initialData.cityName);
+    const [center] = useState(initialData.center);
+
     const [activeDay, setActiveDay] = useState(0);
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [isChangeModalOpen, setIsChangeModalOpen] = useState(false);
@@ -75,9 +81,22 @@ export default function PlannerPage() {
         return <div className="planner-loading">Building your smart itinerary...</div>;
     }
 
-    const { cityName, center, days } = itinerary || { cityName: 'Chennai', center: [80.27, 13.08], days: [] };
-    const currentActivities = days[activeDay]?.activities ?? [];
-    const totalActivities = days.reduce((s: number, d: any) => s + d.activities.length, 0);
+    const { cityName, center, days } = itinerary || { cityName: 'Chennai', center: [80.27, 13.08], days: [] };    const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
+
+    const currentActivities = itineraryDays[activeDay]?.activities ?? [];
+    const totalActivities = itineraryDays.reduce((s: number, d: any) => s + d.activities.length, 0);
+
+    const handleSaveActivity = (updated: Activity) => {
+        const newDays = [...itineraryDays];
+        const dayIdx = Math.floor((updated.id - 1) / 10);
+        const actIdx = newDays[dayIdx].activities.findIndex(a => a.id === updated.id);
+
+        if (actIdx !== -1) {
+            newDays[dayIdx].activities[actIdx] = updated;
+            setItineraryDays(newDays);
+        }
+        setEditingActivity(null);
+    };
 
     return (
         <div className="planner-root planner-3col">
@@ -90,9 +109,9 @@ export default function PlannerPage() {
                 </button>
                 <div className="planner-title">
                     <span className="planner-dest">{cityName}</span>
-                    <span className="planner-subtitle">{days.length} days · Smart AI Plan</span>
+                    <span className="planner-subtitle">{days.length} days · AI-generated plan</span>
                 </div>
-                <DayTabs days={days} active={activeDay} onChange={setActiveDay} />
+                <DayTabs days={itineraryDays} active={activeDay} onChange={setActiveDay} />
                 <button className="change-plan-btn" onClick={() => setIsChangeModalOpen(true)}>
                     Change Plan
                 </button>
@@ -106,6 +125,7 @@ export default function PlannerPage() {
                             activities={currentActivities}
                             hoveredId={hoveredId}
                             onHover={setHoveredId}
+                            onEdit={setEditingActivity}
                         />
                     </div>
                 </aside>
@@ -132,10 +152,19 @@ export default function PlannerPage() {
 
             <ConfirmBar
                 cityName={cityName}
-                totalDays={days.length}
+                totalDays={itineraryDays.length}
                 totalActivities={totalActivities}
                 onConfirm={() => { }}
             />
+
+            {editingActivity && (
+                <EditActivityModal
+                    activity={editingActivity}
+                    cityName={cityName}
+                    onSave={handleSaveActivity}
+                    onClose={() => setEditingActivity(null)}
+                />
+            )}
 
             {isChangeModalOpen && (
                 <ChangePlanModal

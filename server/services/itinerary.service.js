@@ -1,5 +1,10 @@
 // Itinerary Service — orchestrates agents and DB access
 // This is the ONLY place that calls multiple agents in sequence.
+//
+// Schema alignment:
+//   - DB table is 'trips' (supabase.service maps this; we use getItinerary/createTrip aliases)
+//   - Activity rows are inserted separately via createActivities()
+//   - Column names are normalised to camelCase by supabase.service on read
 
 const fs = require('fs');
 const path = require('path');
@@ -12,13 +17,13 @@ const { validateConstraints } = require('../agents/constraintAgent');
 // ── Fetch + Score ─────────────────────────────────────────────
 
 /**
- * Fetch an itinerary from DB and attach a live resilience score.
- * @param {string} id - Itinerary ID
+ * Fetch a trip from DB and attach a live resilience score.
+ * @param {string} id - Trip ID
  * @param {object} [context] - Risk context (weather, traffic, etc.)
  */
 async function getItineraryWithScore(id, context = {}) {
     const itinerary = await supabaseService.getItinerary(id);
-    if (!itinerary) throw new Error('Itinerary not found');
+    if (!itinerary) throw new Error('Trip not found');
 
     const risks = itinerary.activities.map((a) => calculateRisk(a, context));
     const { score, breakdown } = scoreItinerary(itinerary, risks);
@@ -29,22 +34,25 @@ async function getItineraryWithScore(id, context = {}) {
 // ── Create ─────────────────────────────────────────────────────
 
 /**
- * Generate a new itinerary with deterministic scheduling.
+ * Generate a new trip with deterministic scheduling.
  * Activities are scheduled sequentially: each starts after the previous
  * activity's duration + slackMinutes.
  *
- * @param {object} payload - { name, date, userId, activities[] }
- * @returns {object} Saved itinerary + initial resilience score
+ * Schema:
+ *   - Trip row → trips table (title, start_date, end_date, user_id, status)
+ *   - Activity rows → activities table (trip_id, name, order_index, start_time, etc.)
+ *
+ * @param {object} payload - { name, date, userId, activities[], startTime? }
+ * @returns {object} Saved trip + activities + initial resilience score
  */
 async function generateItinerary(payload) {
     const { name, date, userId, activities = [] } = payload;
 
     if (!name || !date) {
-        throw new Error('Itinerary must have a name and date');
+        throw new Error('Trip must have a name and date');
     }
 
     // ── Deterministic scheduling ──────────────────────────────────
-    // Parse a base start time (default 09:00 if not provided)
     let cursor = payload.startTime || '09:00';
 
     function addMinutes(timeStr, minutes) {
@@ -65,7 +73,6 @@ async function generateItinerary(payload) {
             durationMin: a.durationMin ?? 60,
             originalIndex: index,
         };
-        // Advance cursor: duration + slack
         cursor = addMinutes(cursor, scheduled.durationMin + scheduled.slackMinutes);
         return scheduled;
     });
@@ -77,29 +84,30 @@ async function generateItinerary(payload) {
     const hardViolations = violations.filter((v) => v.type === 'HARD');
     if (!valid || hardViolations.length > 0) {
         throw new Error(
-            `Itinerary violates hard constraints: ${hardViolations
-                .map((v) => v.message)
-                .join('; ')}`
+            `Trip violates hard constraints: ${hardViolations.map((v) => v.message).join('; ')}`
         );
     }
 
-    // ── Persist ────────────────────────────────────────────────────
-    const dbPayload = {
-        name,
-        date,
+    // ── Persist trip row ───────────────────────────────────────────
+    const tripPayload = {
+        title: name,
+        start_date: date,
+        end_date: date,          // single-day default; multi-day trips pass end_date separately
         user_id: userId || null,
-        activities: scheduledActivities,
+        status: 'draft',
     };
+    const savedTrip = await supabaseService.createTrip(tripPayload);
 
-    const saved = await supabaseService.createItinerary(dbPayload);
+    // ── Persist activity rows ──────────────────────────────────────
+    const savedActivities = await supabaseService.createActivities(savedTrip.id, scheduledActivities);
 
     // ── Initial resilience score ───────────────────────────────────
     const risks = scheduledActivities.map((a) => calculateRisk(a, {}));
     const { score, breakdown } = scoreItinerary({ activities: scheduledActivities }, risks);
 
     return {
-        ...saved,
-        activities: scheduledActivities,
+        ...savedTrip,
+        activities: savedActivities,
         resilienceScore: score,
         scoreBreakdown: breakdown,
         constraintWarnings: violations.filter((v) => v.type === 'SOFT'),
@@ -328,11 +336,11 @@ async function getCityData(city) {
 // ── Update ─────────────────────────────────────────────────────
 
 async function createItinerary(data) {
-    return supabaseService.createItinerary(data);
+    return supabaseService.createTrip(data);
 }
 
 async function updateItinerary(id, data) {
-    return supabaseService.updateItinerary(id, data);
+    return supabaseService.updateTrip(id, data);
 }
 
 module.exports = {

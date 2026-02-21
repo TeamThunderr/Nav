@@ -51,7 +51,7 @@ async function acceptReorder(itineraryId, proposedOrder, opts = {}) {
 
     return {
         success: true,
-        itineraryId,
+        tripId,
         committed: proposedOrder,
         preferenceUpdates,
         explanations,

@@ -84,6 +84,27 @@ function detectCity(query: string): keyof typeof CITY_SEEDS {
     return 'default';
 }
 
+// City-specific alternative places for editing
+export const ALTERNATIVE_PLACES: Record<string, Omit<Activity, 'id' | 'time'>[]> = {
+    'Chennai': [
+        { name: 'Santhome Cathedral', category: 'attraction', description: 'Neo-Gothic cathedral built over the tomb of St. Thomas the Apostle.', coords: [80.2793, 13.0292], duration: '1 hr' },
+        { name: 'Fort St. George', category: 'attraction', description: 'The first English fortress in India, now housing a state museum.', coords: [80.2888, 13.0801], duration: '2 hrs' },
+        { name: 'Pondy Bazaar', category: 'attraction', description: 'Bustling street market perfect for local textiles and street food.', coords: [80.2453, 13.0465], duration: '1.5 hrs' },
+        { name: 'Hot Breads', category: 'food', description: 'Popular bakery-café for a leisurely lunch.', coords: [80.2487, 13.0494], duration: '1 hr' },
+        { name: 'Dum Dum Biryani', category: 'food', description: 'Aromatic Chettinad biryani dinner near Adyar.', coords: [80.2567, 13.0048], duration: '1.5 hrs' },
+        { name: 'Marina Light House', category: 'attraction', description: 'Tall lighthouse offering panoramic views of the coast.', coords: [80.2785, 13.0378], duration: '45 min' },
+        { name: 'Mylapore Kitchen', category: 'food', description: 'Traditional South Indian thali in a heritage setting.', coords: [80.2680, 13.0320], duration: '1.5 hrs' },
+    ],
+    'Paris': [
+        { name: 'Musée d\'Orsay', category: 'attraction', description: 'Impressionist masterpieces in a stunning converted railway station.', coords: [2.3266, 48.8600], duration: '2.5 hrs' },
+        { name: 'Notre-Dame Cathedral', category: 'attraction', description: 'Iconic Gothic cathedral on Île de la Cité.', coords: [2.3499, 48.8530], duration: '1 hr' },
+        { name: 'Sainte-Chapelle', category: 'attraction', description: 'Breathtaking Gothic chapel with floor-to-ceiling stained glass.', coords: [2.3450, 48.8554], duration: '1 hr' },
+        { name: 'Angelina', category: 'food', description: 'Famous for their mont blanc and rich hot chocolate.', coords: [2.3306, 48.8651], duration: '1.5 hrs' },
+        { name: 'Bistrot Paul Bert', category: 'food', description: 'Classic Parisian bistro — steak frites and Burgundy wine.', coords: [2.3826, 48.8535], duration: '2 hrs' },
+        { name: 'Sacré-Cœur', category: 'attraction', description: 'The white basilica on the hill with city views.', coords: [2.3431, 48.8867], duration: '1 hr' },
+    ]
+};
+
 export function generateItinerary(query: string, startDate?: string): { cityName: string; center: [number, number]; days: Day[] } {
     const key = detectCity(query);
     const seed = CITY_SEEDS[key];

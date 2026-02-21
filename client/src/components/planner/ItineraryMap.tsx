@@ -48,11 +48,15 @@ export default function ItineraryMap({
     // Initialise map once
     useEffect(() => {
         if (!containerRef.current || mapRef.current) return;
+        if (!TOKEN) {
+            console.warn('[ItineraryMap] VITE_MAPBOX_TOKEN missing — map disabled. Add it to client/.env.local');
+            return;
+        }
         mapboxgl.accessToken = TOKEN;
 
         const map = new mapboxgl.Map({
             container: containerRef.current,
-            style: 'mapbox://styles/mapbox/navigation-night-v1',
+            style: 'mapbox://styles/mapbox/dark-v11',
             center,
             zoom: 11,
             pitch: 30,
@@ -66,6 +70,7 @@ export default function ItineraryMap({
             mapRef.current = null;
         };
     }, []);
+
 
     // Re-draw markers + route whenever activities change
     useEffect(() => {
