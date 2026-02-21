@@ -1,0 +1,50 @@
+﻿
+ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ
+  TRAVAULT Backend Smoke Tests
+ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ
+
+1. Health Check
+  Γ£à PASS  Status 200
+  Γ£à PASS  service = TRAVAULT API
+  Γ£à PASS  status = ok
+
+2. GET /api/simulation/sample
+  Γ£à PASS  Status 200
+  Γ£à PASS  Has activities array
+  Γ£à PASS  Has 5 activities
+  Γ£à PASS  Has resilienceScore
+  Γ£à PASS  Score is 0ΓÇô100
+  Γ£à PASS  Has scoreBreakdown
+  Γ£à PASS  act-5 is mustSee
+
+3. POST /api/simulation/run ΓÇö disrupt act-3 (Beach Lunch)
+  Γ£à PASS  Status 200
+  Γ£à PASS  Has proposal
+  Γ£à PASS  Has proposedOrder
+  Γ£à PASS  Has windowIds
+  Γ£à PASS  Has reason
+  Γ£à PASS  Has currentScore
+  Γ£à PASS  act-5 preserved
+  Γ£à PASS  Window Γëñ 3 activities
+  Γ£à PASS  Has disruption info
+
+4. POST /api/simulation/run ΓÇö unknown activity ID
+  Γ£à PASS  Status 404
+  Γ£à PASS  Has error message
+  Γ£à PASS  Has availableIds hint
+
+5. POST /api/simulation/run ΓÇö storm disruption on act-4 (Water Sports)
+  Γ£à PASS  Status 200
+  Γ£à PASS  Storm increases pDisruption
+  Γ£à PASS  factors include severe_weather_storm
+
+6. POST /api/reorder/suggest ΓÇö expect 401 (auth protected)
+  Γ£à PASS  Status 401
+
+7. GET /api/nonexistent ΓÇö 404 handler
+  Γ£à PASS  Status 404
+
+ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ
+  Results: 27 passed, 0 failed
+ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ
+
