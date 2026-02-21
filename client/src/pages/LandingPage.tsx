@@ -1,15 +1,15 @@
-import { useState, useRef, useEffect } from 'react';
+﻿import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MapboxBackground from '../components/MapboxBackground';
 
 const SUGGESTIONS = [
-    'Trip to Chennai from Oct 2–4',
-    'Weekend in Ooty from Nov 15–17',
-    'Mumbai city break Oct 20–22',
-    'Explore Jaipur from Dec 1–3',
+    'Trip to Chennai from Oct 2-4',
+    'Weekend in Ooty from Nov 15-17',
+    'Mumbai city break Oct 20-22',
+    'Explore Jaipur from Dec 1-3',
 ];
 
-// ── Typewriter placeholder ──────────────────────────────────────
+// â”€â”€ Typewriter placeholder â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function useCyclingPlaceholder(items: string[], speed = 65, pause = 2200) {
     const [text, setText] = useState('');
     const [itemIdx, setItemIdx] = useState(0);
@@ -36,13 +36,13 @@ function useCyclingPlaceholder(items: string[], speed = 65, pause = 2200) {
 
 
 
-// ── Feature icons (duotone style) ──────────────────────────────
+// â”€â”€ Feature icons (duotone style) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const FEATURES = [
     {
         icon: (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                 <path d="M20 17.58A5 5 0 0 0 18 8h-1.26A8 8 0 1 0 4 16.25" stroke="#34d399" strokeWidth="1.5" strokeLinecap="round" />
-                <path d="M13 12l2 2-4 4" stroke="#6c8fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M13 12l2 2-4 4" stroke="#00c9ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
         ),
         label: 'Weather',
@@ -51,9 +51,9 @@ const FEATURES = [
     {
         icon: (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="8" r="3" stroke="#6c8fff" strokeWidth="1.5" />
+                <circle cx="12" cy="8" r="3" stroke="#00c9ff" strokeWidth="1.5" />
                 <path d="M6 20v-1a6 6 0 0 1 12 0v1" stroke="#34d399" strokeWidth="1.5" strokeLinecap="round" />
-                <circle cx="19" cy="8" r="2" stroke="#6c8fff" strokeWidth="1.2" opacity="0.6" />
+                <circle cx="19" cy="8" r="2" stroke="#00c9ff" strokeWidth="1.2" opacity="0.6" />
                 <path d="M21 14a4 4 0 0 1 0 6" stroke="#34d399" strokeWidth="1.2" strokeLinecap="round" opacity="0.6" />
             </svg>
         ),
@@ -63,9 +63,9 @@ const FEATURES = [
     {
         icon: (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <rect x="3" y="11" width="18" height="9" rx="2" stroke="#6c8fff" strokeWidth="1.5" />
+                <rect x="3" y="11" width="18" height="9" rx="2" stroke="#00c9ff" strokeWidth="1.5" />
                 <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="#34d399" strokeWidth="1.5" strokeLinecap="round" />
-                <circle cx="12" cy="15" r="2" fill="#6c8fff" opacity="0.8" />
+                <circle cx="12" cy="15" r="2" fill="#00c9ff" opacity="0.8" />
             </svg>
         ),
         label: 'Transit',
@@ -75,7 +75,7 @@ const FEATURES = [
         icon: (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                 <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9" stroke="#34d399" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M20 20v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15" stroke="#6c8fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M20 20v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15" stroke="#00c9ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
         ),
         label: 'Auto-Replan',
@@ -83,7 +83,7 @@ const FEATURES = [
     },
 ];
 
-// ── Main Landing Page ───────────────────────────────────────────
+// â”€â”€ Main Landing Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export default function LandingPage() {
     const navigate = useNavigate();
     const [query, setQuery] = useState('');
@@ -135,19 +135,19 @@ export default function LandingPage() {
     return (
         <div className="landing-root">
 
-            {/* ── Mapbox dark map underlay (fixed, blurred, dimmed) ── */}
+            {/* â”€â”€ Mapbox dark map underlay (fixed, blurred, dimmed) â”€â”€ */}
             <MapboxBackground />
             {/* Gradient overlay keeps UI text readable */}
             <div className="landing-bg" />
 
-            {/* ── Nav ─────────────────────────────────────────────── */}
+            {/* â”€â”€ Nav â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
             <header className="landing-nav">
                 <div className="landing-logo">
                     <div className="logo-mark">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                            <path d="M12 2L2 7l10 5 10-5-10-5z" fill="#6c8fff" opacity="0.9" />
+                            <path d="M12 2L2 7l10 5 10-5-10-5z" fill="#00c9ff" opacity="0.9" />
                             <path d="M2 17l10 5 10-5" stroke="#34d399" strokeWidth="2" strokeLinecap="round" />
-                            <path d="M2 12l10 5 10-5" stroke="#6c8fff" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
+                            <path d="M2 12l10 5 10-5" stroke="#00c9ff" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
                         </svg>
                     </div>
                     <span className="logo-text">TRAVAULT</span>
@@ -160,7 +160,7 @@ export default function LandingPage() {
                 </div>
             </header>
 
-            {/* ── Hero ─────────────────────────────────────────────── */}
+            {/* â”€â”€ Hero â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
             <main className="landing-main">
                 <div className="hero-wrapper">
 
@@ -173,22 +173,22 @@ export default function LandingPage() {
                         Your trip,{' '}
                         <span className="gradient-text">rewritten</span>
                         <br />
-                        in real‑time.
+                        in real-time.
                     </h1>
 
                     <p className="hero-sub">
                         Describe where you want to go. TRAVAULT builds a smart itinerary that
-                        automatically adapts to weather, crowds &amp; delays — keeping you on
+                        automatically adapts to weather, crowds &amp; delays - keeping you on
                         track without manual replanning.
                     </p>
 
-                    {/* ── Glassmorphism Input Card ─────────────────────── */}
+                    {/* â”€â”€ Glassmorphism Input Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                     <div className={`glass-card ${isListening ? 'glass-card--listening' : ''}`}>
                         <div className="glass-inner">
                             <span className="input-plane">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                                     <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"
-                                        fill="#6c8fff" opacity="0.9" />
+                                        fill="#00c9ff" opacity="0.9" />
                                 </svg>
                             </span>
 
@@ -199,7 +199,7 @@ export default function LandingPage() {
                                 value={query}
                                 onChange={e => { setQuery(e.target.value); setError(''); }}
                                 onKeyDown={handleKeyDown}
-                                placeholder={placeholder || 'Describe your trip…'}
+                                placeholder={placeholder || 'Describe your trip...'}
                                 autoComplete="off"
                                 spellCheck={false}
                             />
@@ -232,7 +232,7 @@ export default function LandingPage() {
 
                         {/* Suggestion chips */}
                         <div className="suggestions">
-                            <span className="suggestions-label">Try →</span>
+                            <span className="suggestions-label">Try â†’</span>
                             {SUGGESTIONS.map(s => (
                                 <button
                                     key={s}
@@ -246,7 +246,7 @@ export default function LandingPage() {
                         </div>
                     </div>
 
-                    {/* ── Duotone Feature Cards ────────────────────────── */}
+                    {/* â”€â”€ Duotone Feature Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                     <div className="feature-grid">
                         {FEATURES.map(f => (
                             <div key={f.label} className="feature-card">
@@ -265,7 +265,7 @@ export default function LandingPage() {
     );
 }
 
-// ── Icon Components ─────────────────────────────────────────────
+// â”€â”€ Icon Components â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function MicOffIcon() {
     return (
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -295,3 +295,4 @@ function ArrowIcon() {
         </svg>
     );
 }
+
