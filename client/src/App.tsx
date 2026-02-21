@@ -4,6 +4,7 @@ import PlannerPage from './pages/PlannerPage';
 import SimulationPage from './pages/SimulationPage';
 import DemoPanel from './pages/DemoPanel';
 import DashboardPage from './pages/DashboardPage';
+import ProfilePage from './pages/ProfilePage';
 import VoiceInput from './components/VoiceInput';
 
 export default function App() {
@@ -24,6 +25,9 @@ export default function App() {
 
                 {/* Screen 4: Judge / Demo Control Panel */}
                 <Route path="/demo" element={<DemoPanel />} />
+
+                {/* Profile Page */}
+                <Route path="/profile" element={<ProfilePage />} />
 
                 {/* Legacy redirect */}
                 <Route path="/planner" element={<Navigate to="/" replace />} />
