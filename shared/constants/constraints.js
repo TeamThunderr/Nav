@@ -1,8 +1,8 @@
 // ============================================================
-// constraints.js — JS mirror of constraints.ts
+// constraints.js — CommonJS twin of constraints.ts
 // ============================================================
-// Required by Node.js agents (cannot require() TypeScript directly).
-// Keep in sync with constraints.ts.
+// Shared between server-side agents (Node.js, no TypeScript build).
+// TypeScript source remains at constraints.ts for the client.
 // ============================================================
 
 const CONSTRAINT_TYPE = {
@@ -27,11 +27,6 @@ const HARD_CONSTRAINTS = [
         type: 'HARD',
         description: 'Activity marked as dependent must follow its prerequisite',
     },
-    {
-        id: 'HC_MUST_SEE',
-        type: 'HARD',
-        description: 'Must-see activities cannot be removed from the itinerary',
-    },
 ];
 
 // ---- Soft Constraints ----------------------------------------
@@ -55,4 +50,9 @@ const SOFT_CONSTRAINTS = [
 
 const ALL_CONSTRAINTS = [...HARD_CONSTRAINTS, ...SOFT_CONSTRAINTS];
 
-module.exports = { CONSTRAINT_TYPE, HARD_CONSTRAINTS, SOFT_CONSTRAINTS, ALL_CONSTRAINTS };
+module.exports = {
+    CONSTRAINT_TYPE,
+    HARD_CONSTRAINTS,
+    SOFT_CONSTRAINTS,
+    ALL_CONSTRAINTS,
+};

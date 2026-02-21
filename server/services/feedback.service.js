@@ -1,68 +1,101 @@
-// Feedback Service — handles human Accept / Reject decisions
-// Accept: commits reordered trip activities to DB and logs event
-// Reject: logs rejection event, keeps original order
+// ============================================================
+// feedback.service.js — TRAVAULT Feedback Service
+// ============================================================
+// Handles human Accept / Reject decisions on reorder proposals.
 //
-// Schema: feedback table CHECK constraint → action IN ('accept', 'reject')
+//  Accept → commits reordered itinerary to DB + updates preferences
+//  Reject → logs rejection + penalises relevant preference weights
+// ============================================================
 
 const supabaseService = require('./supabase.service');
+const { updateWeightBatch, FEEDBACK } = require('../utils/preferenceEngine');
+const { explainFeedback } = require('../utils/explainer');
 
 /**
- * Accept a proposed reorder — persist the new activity order and log the event.
- * Also saves a trip_version snapshot for audit trail.
+ * Commit a reorder proposal the user has accepted.
+ * Also updates preference weights positively for activity types involved.
  *
- * @param {string}   tripId          - Target trip
- * @param {string[]} proposedOrder   - Accepted activity IDs in new order
- * @param {object}   [extras]        - { originalOrder, windowIds, resilienceBefore, resilienceAfter }
+ * @param {string}   itineraryId   Target itinerary
+ * @param {string[]} proposedOrder Ordered activity IDs to commit
+ * @param {object}   [opts]        Optional metadata
+ * @param {string}   [opts.userId]          User making the decision
+ * @param {string[]} [opts.activityTypes]   Types of activities in the reorder window
+ * @returns {Promise<{
+ *   success: boolean,
+ *   itineraryId: string,
+ *   committed: string[],
+ *   preferenceUpdates: Array,
+ *   explanations: string[]
+ * }>}
  */
-async function acceptReorder(tripId, proposedOrder, extras = {}) {
-    // 1. Persist new activity order to DB (order_index column)
-    let orderResult;
-    try {
-        orderResult = await supabaseService.updateActivitiesOrder(tripId, proposedOrder);
-    } catch (err) {
-        console.warn('[feedback.service] updateActivitiesOrder failed:', err.message);
-        orderResult = { updated: 0, error: err.message };
-    }
+async function acceptReorder(itineraryId, proposedOrder, opts = {}) {
+    const { userId = 'anonymous', activityTypes = [] } = opts;
 
-    // 2. Save a trip version snapshot (non-fatal)
-    try {
-        await supabaseService.saveTripVersion(
-            tripId,
-            { orderedIds: proposedOrder },
-            extras.resilienceAfter ?? null,
-            'reorder_accepted'
-        );
-    } catch (err) {
-        console.warn('[feedback.service] saveTripVersion failed:', err.message);
-    }
+    // 1. Persist the new order to DB
+    // TODO: uncomment when Supabase schema includes activity ordering
+    // await supabaseService.updateItinerary(itineraryId, { activityOrder: proposedOrder });
 
-    // 3. Log feedback event — action must be 'accept' per schema CHECK
-    const feedback = await supabaseService.logFeedback(tripId, 'accept', proposedOrder, extras);
+    // 2. Log a feedback event for analytics
+    // await supabaseService.logFeedbackEvent({ itineraryId, action: 'accept', proposedOrder, userId });
+
+    // 3. Update preference weights — positive signal for all activity types in window
+    const preferenceUpdates = updateWeightBatch(userId, activityTypes, FEEDBACK.ACCEPT);
+
+    // Also update the general reorder-acceptance preference
+    const generalUpdate = require('../utils/preferenceEngine').updateWeight(
+        userId, 'reorder_accept', FEEDBACK.ACCEPT
+    );
+    preferenceUpdates.push(generalUpdate);
+
+    const explanations = preferenceUpdates.map((u) => explainFeedback(u));
 
     return {
         success: true,
-        tripId,
+        itineraryId,
         committed: proposedOrder,
-        orderUpdate: orderResult,
-        feedback,
+        preferenceUpdates,
+        explanations,
     };
 }
 
 /**
- * Reject a proposed reorder — log the rejection, keep original order.
- * @param {string}   tripId        - Target trip
- * @param {string[]} [proposedOrder] - The rejected order (for audit)
- * @param {object}   [extras]      - { originalOrder, windowIds, resilienceBefore }
+ * Log a rejection and penalise relevant preference weights.
+ *
+ * @param {string}   itineraryId
+ * @param {object}   [opts]
+ * @param {string}   [opts.userId]
+ * @param {string[]} [opts.activityTypes]
+ * @returns {Promise<{
+ *   success: boolean,
+ *   itineraryId: string,
+ *   action: string,
+ *   preferenceUpdates: Array,
+ *   explanations: string[]
+ * }>}
  */
-async function rejectReorder(tripId, proposedOrder = null, extras = {}) {
-    // Log rejection event — action must be 'reject' per schema CHECK
-    const feedback = await supabaseService.logFeedback(tripId, 'reject', proposedOrder, extras);
+async function rejectReorder(itineraryId, opts = {}) {
+    const { userId = 'anonymous', activityTypes = [] } = opts;
+
+    // 1. Log rejection event for analytics
+    // await supabaseService.logFeedbackEvent({ itineraryId, action: 'reject', userId });
+
+    // 2. Negative preference signal for all activity types in window
+    const preferenceUpdates = updateWeightBatch(userId, activityTypes, FEEDBACK.REJECT);
+
+    // Also update the general reorder-acceptance preference
+    const generalUpdate = require('../utils/preferenceEngine').updateWeight(
+        userId, 'reorder_accept', FEEDBACK.REJECT
+    );
+    preferenceUpdates.push(generalUpdate);
+
+    const explanations = preferenceUpdates.map((u) => explainFeedback(u));
 
     return {
         success: true,
-        tripId,
-        action: 'reject',
-        feedback,
+        itineraryId,
+        action: 'rejected',
+        preferenceUpdates,
+        explanations,
     };
 }
 

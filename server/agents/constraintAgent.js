@@ -16,7 +16,7 @@
 //   SOFT — violation adds a penalty to the resilience score
 // ============================================================
 
-const { HARD_CONSTRAINTS, SOFT_CONSTRAINTS } = require('../../shared/constants/constraints');
+const { HARD_CONSTRAINTS, SOFT_CONSTRAINTS } = require('../../shared/constants/constraints.js');
 
 /**
  * Validate a proposed order against all constraints.

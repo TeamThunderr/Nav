@@ -69,10 +69,32 @@ async function confirmTripHandler(req, res) {
     }
 }
 
+async function generatePlanHandler(req, res) {
+    try {
+        const result = await itineraryService.generatePlanFromIntent(req.body);
+        res.status(200).json(result);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+}
+
+async function getCityDataHandler(req, res) {
+    try {
+        const { city } = req.params;
+        const result = await itineraryService.getCityData(city);
+        if (!result) return res.status(404).json({ error: 'City not found' });
+        res.json(result);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+}
+
 module.exports = {
     getItinerary,
     createItinerary,
     updateItinerary,
     createTripHandler,
     confirmTripHandler,
+    generatePlanHandler,
+    getCityDataHandler,
 };

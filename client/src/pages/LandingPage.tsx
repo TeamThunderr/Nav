@@ -143,31 +143,52 @@ export default function LandingPage() {
         else { setQuery(''); setError(''); rec.start(); setIsListening(true); }
     };
 
-    // ── Core generate → parse intent → navigate ─────────────────
+    // ── Core generate → parse intent → generate plan → navigate ─────────────────
     const runGenerate = async (text: string) => {
         const trimmed = text.trim();
         if (!trimmed) { setError('Please describe your trip first.'); inputRef.current?.focus(); return; }
         setError('');
         setIsLoading(true);
-        setLoadingMsg('Parsing your trip…');
 
         try {
-            const data = await api.parseIntent({ transcript: trimmed }) as { intent: TripIntent; transcript: string };
+            // Step 1: Ask Ollama to parse intent from the user's text
+            setLoadingMsg('🧠 Understanding your trip…');
+            let intent: TripIntent;
+            try {
+                const parsed = await api.parseIntent({ transcript: trimmed }) as { intent: TripIntent };
+                intent = parsed.intent;
+            } catch (parseErr) {
+                console.warn('[LandingPage] Intent parse failed, using minimal intent:', parseErr);
+                // Fallback: extract city from text as best guess
+                // Try to find a capitalized word (e.g., "Paris") or just the first word
+                const cityMatch = trimmed.match(/\b([A-Z][a-z]{2,})\b/) || trimmed.match(/\b([A-Za-z]{3,})\b/);
+                intent = {
+                    city: cityMatch ? cityMatch[1] : 'Chennai',
+                    start_date: null,
+                    end_date: null,
+                    group_type: null,
+                    travel_style: null,
+                    confidence: 0.3,
+                };
+            }
 
-            // Store both raw query and structured intent for PlannerPage to consume
+
+            // Step 2: Generate full plan from POI data
+            setLoadingMsg('🗺️ Building your itinerary…');
+            const plan = await api.generatePlan(intent);
+
+            // Step 3: Store everything in sessionStorage
             sessionStorage.setItem('travault_query', trimmed);
-            sessionStorage.setItem('travault_intent', JSON.stringify(data.intent));
-
-            setLoadingMsg('Building your itinerary…');
-            await new Promise(r => setTimeout(r, 400)); // brief UX beat
+            sessionStorage.setItem('travault_intent', JSON.stringify(intent));
+            sessionStorage.setItem('travault_plan', JSON.stringify(plan));
 
             navigate('/itinerary');
-        } catch (err) {
-            // Intent parse failed — still navigate but without structured intent
-            console.warn('[LandingPage] Intent parse failed, continuing anyway:', err);
-            sessionStorage.setItem('travault_query', trimmed);
-            sessionStorage.removeItem('travault_intent');
-            navigate('/itinerary');
+        } catch (err: any) {
+            console.error('[LandingPage] Failed to generate plan:', err);
+            setError(err?.message?.includes('not found')
+                ? `City not found. Try: Chennai, Ooty, Jaipur, Mumbai…`
+                : 'Something went wrong. Make sure the server and Ollama are running.'
+            );
         } finally {
             setIsLoading(false);
             setLoadingMsg('');

@@ -1,0 +1,275 @@
+{
+    "Tamil Nadu": {
+        "Chennai": {
+            "Marina Beach": {
+                "nearby_food": [
+                    "Sangeetha Veg Restaurant",
+                    "Ratna Cafe",
+                    "Marina Beach Sundal Stalls"
+                ],
+                "nearby_accommodation": [
+                    "Taj Connemara",
+                    "The Park Chennai",
+                    "Hotel Savera"
+                ]
+            },
+            "Kapaleeshwarar Temple": {
+                "nearby_food": [
+                    "Rayar's Mess",
+                    "Murugan Idli Shop",
+                    "Mylai Karpagambal Mess"
+                ],
+                "nearby_accommodation": [
+                    "New Woodlands Hotel",
+                    "Raj Park Hotel",
+                    "Hotel Shelter"
+                ]
+            },
+            "Elliot's Beach": {
+                "nearby_food": [
+                    "Mash Resto Cafe",
+                    "The Flying Elephant",
+                    "Beach Terrace"
+                ],
+                "nearby_accommodation": [
+                    "The Leela Palace Chennai",
+                    "Turyaa Chennai"
+                ]
+            }
+        },
+        "Madurai": {
+            "Meenakshi Amman Temple": {
+                "nearby_food": [
+                    "Murugan Idli Shop",
+                    "Amma Mess",
+                    "Sree Sabarees"
+                ],
+                "nearby_accommodation": [
+                    "Heritage Madurai",
+                    "JC Residency",
+                    "Hotel Supreme"
+                ]
+            },
+            "Thirumalai Nayakkar Palace": {
+                "nearby_food": [
+                    "Hotel Gowri Shankar",
+                    "Surya Rooftop Restaurant"
+                ],
+                "nearby_accommodation": [
+                    "Royal Court Hotel",
+                    "Astoria Hotels"
+                ]
+            }
+        },
+        "Coimbatore": {
+            "Adiyogi Statue": {
+                "nearby_food": [
+                    "Isha Foundation Canteen",
+                    "Annapoorna Restaurant"
+                ],
+                "nearby_accommodation": [
+                    "Radisson Blu Coimbatore",
+                    "Vivanta Coimbatore"
+                ]
+            },
+            "Marudamalai Temple": {
+                "nearby_food": [
+                    "Sri Annapoorna Hotel"
+                ],
+                "nearby_accommodation": [
+                    "Le Meridien Coimbatore"
+                ]
+            }
+        },
+        "Tanjavur": {
+            "Brihadeeswarar Temple": {
+                "nearby_food": [
+                    "Sathars Restaurant",
+                    "Hotel Gnanam"
+                ],
+                "nearby_accommodation": [
+                    "Sangam Hotel",
+                    "Ideal River View Resort"
+                ]
+            }
+        },
+        "Kanchipuram": {
+            "Ekambareswarar Temple": {
+                "nearby_food": [
+                    "Saravana Bhavan",
+                    "Sri Kanchi Bhavan"
+                ],
+                "nearby_accommodation": [
+                    "Hotel Baboo Soorya",
+                    "Regency Kanchipuram"
+                ]
+            }
+        },
+        "Ooty": {
+            "Ooty Lake": {
+                "nearby_food": [
+                    "Earl's Secret",
+                    "Hyderabad Biryani House"
+                ],
+                "nearby_accommodation": [
+                    "Sterling Ooty Fern Hill",
+                    "Savoy Ooty"
+                ]
+            }
+        },
+        "Kodaikanal": {
+            "Kodaikanal Lake": {
+                "nearby_food": [
+                    "Cloud Street",
+                    "Tava Vegetarian Restaurant"
+                ],
+                "nearby_accommodation": [
+                    "The Carlton",
+                    "Hotel Kodai International"
+                ]
+            }
+        },
+        "Rameswaram": {
+            "Ramanathaswamy Temple": {
+                "nearby_food": [
+                    "Hotel Sri Saravana Bhavan",
+                    "Shabari Restaurant"
+                ],
+                "nearby_accommodation": [
+                    "Hotel Ashoka",
+                    "Daiwik Hotel"
+                ]
+            }
+        }
+    },
+    "Other States": {
+        "Jaipur": {
+            "Hawa Mahal": {
+                "nearby_food": [
+                    "Laxmi Mishthan Bhandar",
+                    "The Tattoo Cafe"
+                ],
+                "nearby_accommodation": [
+                    "ITC Rajputana",
+                    "Umaid Bhawan Hotel"
+                ]
+            }
+        },
+        "Udaipur": {
+            "City Palace": {
+                "nearby_food": [
+                    "Ambrai Restaurant",
+                    "Upre by 1559 AD"
+                ],
+                "nearby_accommodation": [
+                    "The Oberoi Udaivilas",
+                    "Trident Udaipur"
+                ]
+            }
+        },
+        "Kochi": {
+            "Fort Kochi": {
+                "nearby_food": [
+                    "Kashi Art Cafe",
+                    "Fusion Bay"
+                ],
+                "nearby_accommodation": [
+                    "Brunton Boatyard",
+                    "Forte Kochi"
+                ]
+            }
+        },
+        "Munnar": {
+            "Tea Gardens": {
+                "nearby_food": [
+                    "Rapsy Restaurant"
+                ],
+                "nearby_accommodation": [
+                    "Blanket Hotel & Spa"
+                ]
+            }
+        },
+        "Bengaluru": {
+            "Lalbagh Botanical Garden": {
+                "nearby_food": [
+                    "MTR Restaurant",
+                    "Vidyarthi Bhavan"
+                ],
+                "nearby_accommodation": [
+                    "ITC Gardenia",
+                    "The Leela Palace Bengaluru"
+                ]
+            }
+        },
+        "Mysuru": {
+            "Mysore Palace": {
+                "nearby_food": [
+                    "Hotel RRR",
+                    "Gufha Restaurant"
+                ],
+                "nearby_accommodation": [
+                    "Radisson Blu Mysore",
+                    "Royal Orchid Metropole"
+                ]
+            }
+        },
+        "Mumbai": {
+            "Gateway of India": {
+                "nearby_food": [
+                    "Leopold Cafe",
+                    "Cafe Mondegar"
+                ],
+                "nearby_accommodation": [
+                    "The Taj Mahal Palace",
+                    "Trident Nariman Point"
+                ]
+            }
+        },
+        "Aurangabad": {
+            "Ajanta Caves": {
+                "nearby_food": [
+                    "Tandoor Restaurant"
+                ],
+                "nearby_accommodation": [
+                    "Vivanta Aurangabad"
+                ]
+            }
+        },
+        "Agra": {
+            "Taj Mahal": {
+                "nearby_food": [
+                    "Pinch of Spice",
+                    "Joney's Place"
+                ],
+                "nearby_accommodation": [
+                    "The Oberoi Amarvilas",
+                    "ITC Mughal"
+                ]
+            }
+        },
+        "Varanasi": {
+            "Kashi Vishwanath Temple": {
+                "nearby_food": [
+                    "Blue Lassi Shop",
+                    "Kashi Chat Bhandar"
+                ],
+                "nearby_accommodation": [
+                    "Brijrama Palace",
+                    "Hotel Alka"
+                ]
+            }
+        },
+        "North Goa": {
+            "Baga Beach": {
+                "nearby_food": [
+                    "Britto's",
+                    "Infantaria Restaurant"
+                ],
+                "nearby_accommodation": [
+                    "Acron Waterfront Resort",
+                    "Resort Rio"
+                ]
+            }
+        }
+    }
+}

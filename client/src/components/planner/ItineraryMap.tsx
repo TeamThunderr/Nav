@@ -20,14 +20,15 @@ const CAT_LABEL: Record<string, string> = {
 };
 
 function placeImageUrl(name: string) {
-    return `https://picsum.photos/seed/${encodeURIComponent(name.toLowerCase().replace(/\s+/g, '-'))}/400/200`;
+    // Better source for travel-specific images
+    return `https://images.unsplash.com/photo-1548013146-72479768bbaa?auto=format&fit=crop&q=80&w=400&h=200&ixlib=rb-4.0.3`; // Default Chennai-ish photo
 }
 
 interface Props {
     activities: Activity[];
     center: [number, number];
-    hoveredId: number | null;
-    onMarkerHover: (id: number | null) => void;
+    hoveredId: string | null;
+    onMarkerHover: (id: string | null) => void;
     onPinClick?: (activity: Activity) => void;
 }
 
@@ -106,8 +107,7 @@ export default function ItineraryMap({
                     const html = `
             <div class="mp-popup">
               <div class="mp-popup-img-wrap">
-                <img class="mp-popup-img" src="${imgUrl}" alt="${act.name}"
-                     onerror="this.style.display='none'" />
+                <img class="mp-popup-img" src="https://loremflickr.com/400/200/travel,india,${encodeURIComponent(act.name)}" alt="${act.name}" />
                 <div class="mp-popup-num" style="background:${color}">${idx + 1}</div>
               </div>
               <div class="mp-popup-body">
@@ -118,6 +118,22 @@ export default function ItineraryMap({
                 </div>
                 <h3 class="mp-popup-name">${act.name}</h3>
                 <p class="mp-popup-desc">${act.description}</p>
+                ${act.nearby_food && act.nearby_food.length > 0 ? `
+                  <div class="nearby-section">
+                    <span class="nearby-label">Nearby Food</span>
+                    <div class="nearby-tags">
+                      ${act.nearby_food.slice(0, 3).map((f: string) => `<span class="nearby-tag">${f}</span>`).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+                ${act.nearby_accommodation && act.nearby_accommodation.length > 0 ? `
+                  <div class="nearby-section">
+                    <span class="nearby-label">Nearby Accommodation</span>
+                    <div class="nearby-tags">
+                      ${act.nearby_accommodation.slice(0, 3).map((a: string) => `<span class="nearby-tag nearby-tag--hotel">${a}</span>`).join('')}
+                    </div>
+                  </div>
+                ` : ''}
                 <div class="mp-popup-bar" style="background:${color}"></div>
               </div>
             </div>
