@@ -6,6 +6,7 @@
 // Input:
 //   activity {object} — single itinerary activity
 //   context  {object} — weather, traffic, time-of-day signals
+//                       (mocked / optional — safe when absent)
 //
 // Output:
 //   {
