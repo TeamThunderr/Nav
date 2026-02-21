@@ -1,92 +1,73 @@
+'use strict';
+
 const { parseIntent } = require('../agents/intentAgent');
+const { generateSmartPlan, localReorder } = require('../services/smart-planner.service');
 const axios = require('axios');
 
 const OLLAMA_URL = process.env.OLLAMA_URL;
 const MODEL_NAME = process.env.OLLAMA_MODEL || 'llama3';
 
-/**
- * POST /api/intent/parse
- * Body: { transcript: string }
- */
+// ── Parse Intent ──────────────────────────────────────────────
 async function parseIntentHandler(req, res) {
     try {
         const { transcript, previousIntent } = req.body;
-
-        if (!transcript || typeof transcript !== 'string') {
-            return res.status(400).json({ error: 'transcript is required and must be a string' });
-        }
-
-        if (transcript.trim().length > 500) {
-            return res.status(400).json({ error: 'transcript exceeds maximum length of 500 characters' });
-        }
-
+        if (!transcript || typeof transcript !== 'string') return res.status(400).json({ error: 'transcript is required' });
+        if (transcript.trim().length > 500) return res.status(400).json({ error: 'transcript too long' });
         const intent = await parseIntent(transcript, previousIntent);
-
-        return res.json({
-            transcript,
-            intent,
-            parsed_at: new Date().toISOString(),
-        });
-
+        return res.json({ transcript, intent, parsed_at: new Date().toISOString() });
     } catch (err) {
         console.error('[intent.controller]', err);
         return res.status(500).json({ error: 'Intent parsing failed' });
     }
 }
 
-/**
- * POST /api/intent/chat
- * Body: { message: string, context?: { city, days, itinerary?: object } }
- * Returns: { reply: string }
- * — Calls Ollama in free-text mode for casual travel conversation.
- */
+// ── Chat with Ollama ──────────────────────────────────────────
 async function chatHandler(req, res) {
     try {
         const { message, context } = req.body;
-
-        if (!message || typeof message !== 'string') {
-            return res.status(400).json({ error: 'message is required' });
-        }
-
+        if (!message || typeof message !== 'string') return res.status(400).json({ error: 'message is required' });
         let contextLine = context?.city
-            ? `The user is currently planning a trip to ${context.city}${context.days ? ` for ${context.days} days` : ''}.`
+            ? `The user is planning a trip to ${context.city}${context.days ? ` for ${context.days} days` : ''}.`
             : 'The user is planning a trip.';
-
-        // Attach plan details if available
-        if (context?.itinerarySummary) {
-            contextLine += `\n\nHere is the current plan summary:\n${context.itinerarySummary}`;
-        }
-
-        const prompt = `You are TRAVAULT, a friendly and knowledgeable AI travel assistant.
-${contextLine}
-
-Answer the user's question briefly and helpfully based on the current plan if possible. 
-Be warm and conversational. Keep the reply under 3 sentences.
-
-User: ${message.trim()}
-Assistant:`;
-
-        const response = await axios.post(OLLAMA_URL, {
-            model: MODEL_NAME,
-            prompt,
-            stream: false,
-        });
-
-
-        const reply = (response.data.response || '').trim()
-            || "I'm not sure about that, but I'm here to help plan your trip! Ask me anything.";
-
+        if (context?.itinerarySummary) contextLine += `\n\nPlan summary:\n${context.itinerarySummary}`;
+        const prompt = `You are TRAVAULT, a friendly AI travel assistant.\n${contextLine}\n\nAnswer briefly (under 3 sentences).\n\nUser: ${message.trim()}\nAssistant:`;
+        const response = await axios.post(OLLAMA_URL, { model: MODEL_NAME, prompt, stream: false });
+        const reply = (response.data.response || '').trim() || "I'm here to help plan your trip!";
         return res.json({ reply });
-
     } catch (err) {
-        console.error('[intent.controller/chat] FAILED calling Ollama at:', OLLAMA_URL);
-        console.error('Error Details:', err.response?.data || err.message);
-        return res.status(500).json({
-            error: 'Ollama connection failed',
-            reply: "I'm having trouble connecting right now. Please try again in a moment."
-        });
+        console.error('[intent.controller/chat]', err.message);
+        return res.status(500).json({ error: 'Ollama connection failed', reply: "Connection issue. Please retry." });
     }
 }
 
-module.exports = { parseIntent: parseIntentHandler, chat: chatHandler };
+// ── Smart Plan (v2) ───────────────────────────────────────────
+async function smartPlanHandler(req, res) {
+    try {
+        if (!req.body.city) return res.status(400).json({ error: 'city is required' });
+        const result = await generateSmartPlan(req.body);
+        return res.json(result);
+    } catch (err) {
+        console.error('[intent.controller/smart-plan]', err);
+        return res.status(500).json({ error: 'Smart plan generation failed', details: err.message });
+    }
+}
 
+// ── Local Reorder (3-hour window) ─────────────────────────────
+async function localReorderHandler(req, res) {
+    try {
+        const { currentPlan, currentTime, disruption } = req.body;
+        if (!currentPlan || !currentTime) return res.status(400).json({ error: 'currentPlan and currentTime are required' });
+        const result = localReorder(currentPlan, currentTime, disruption || { type: 'rain', rain_probability: 0.7 });
+        return res.json(result);
+    } catch (err) {
+        console.error('[intent.controller/local-reorder]', err);
+        return res.status(500).json({ error: 'Local reorder failed', details: err.message });
+    }
+}
+
+module.exports = {
+    parseIntent: parseIntentHandler,
+    chat: chatHandler,
+    smartPlan: smartPlanHandler,
+    localReorder: localReorderHandler,
+};

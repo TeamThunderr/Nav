@@ -9,6 +9,10 @@ export interface Activity {
     duration: string; // e.g. "2 hrs"
     nearby_food?: string[];
     nearby_accommodation?: string[];
+    weather_sensitive?: boolean;
+    crowd_sensitivity?: number;
+    best_time?: string;
+    cost_level?: string;
 }
 
 export interface Day {

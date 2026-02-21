@@ -3,6 +3,17 @@
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
 
+interface SmartPlanIntent {
+    city: string;
+    start_date?: string;
+    end_date?: string;
+    budget?: 'LOW' | 'MEDIUM' | 'HIGH';
+    travel_style?: 'relaxed' | 'balanced' | 'intense';
+    group_type?: string;
+    preferred_spots?: string[];
+    excluded_spots?: string[];
+}
+
 async function apiFetch(path: string, options: RequestInit = {}): Promise<unknown> {
     const res = await fetch(`${API_BASE}${path}`, {
         headers: {
@@ -31,4 +42,7 @@ export const api = {
     chatWithAssistant: (body: { message: string; context?: any }) => apiFetch('/api/intent/chat', { method: 'POST', body: JSON.stringify(body) }),
     generatePlan: (body: object) => apiFetch('/api/itinerary/generate-plan', { method: 'POST', body: JSON.stringify(body) }),
     getCityData: (city: string) => apiFetch(`/api/itinerary/city-data/${city}`),
+    /** TRAVAULT Smart Planner — geographic clusters, weather & budget-aware */
+    generateSmartPlan: (intent: SmartPlanIntent) => apiFetch('/api/intent/smart-plan', { method: 'POST', body: JSON.stringify(intent) }),
 };
+

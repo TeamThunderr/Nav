@@ -6,10 +6,10 @@ import ProfileButton from '../components/ProfileButton';
 import { api } from '../services/api';
 
 const SUGGESTIONS = [
-    'Trip to Chennai from Oct 2-4',
-    'Weekend in Ooty from Nov 15-17',
-    'Mumbai city break Oct 20-22',
-    'Explore Jaipur from Dec 1-3',
+    'Trip to Chennai from Feb 28-Mar 2',
+    'Weekend in Ooty from Mar 7-9',
+    'Mumbai city break Mar 12-14',
+    'Explore Jaipur from Mar 20-22',
 ];
 
 // â”€â”€ Typewriter placeholder â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

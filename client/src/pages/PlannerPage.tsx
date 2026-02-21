@@ -20,6 +20,8 @@ interface Activity {
     coords: [number, number];
     nearby_food?: string[];
     nearby_accommodation?: string[];
+    weather_sensitive?: boolean;
+    crowd_sensitivity?: number;
 }
 
 interface Day {
