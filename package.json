@@ -1,0 +1,17 @@
+{
+  "name": "travault",
+  "version": "0.1.0",
+  "description": "Smart Itinerary Optimizer — risk-aware, resilience-optimized travel planning",
+  "private": true,
+  "scripts": {
+    "dev:server": "cd server && npm run dev",
+    "dev:client": "cd client && npm run dev",
+    "install:all": "cd server && npm install && cd ../client && npm install",
+    "lint:server": "cd server && npm run lint",
+    "lint:client": "cd client && npm run lint"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TeamThunderr/Nav.git"
+  }
+}
