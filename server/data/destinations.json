@@ -1,0 +1,234 @@
+{
+    "India": {
+        "Tamil Nadu": {
+            "priority_level": "High",
+            "major_cities": [
+                {
+                    "city": "Chennai",
+                    "type": "Metro + Coastal",
+                    "top_attractions": [
+                        "Marina Beach",
+                        "Elliot's Beach",
+                        "Kapaleeshwarar Temple",
+                        "Parthasarathy Temple",
+                        "Santhome Basilica",
+                        "Government Museum",
+                        "Fort St. George",
+                        "DakshinaChitra",
+                        "Guindy National Park",
+                        "VGP Marine Kingdom",
+                        "Birla Planetarium",
+                        "Arignar Anna Zoological Park",
+                        "Broken Bridge",
+                        "Thousand Lights Mosque",
+                        "Express Avenue Mall"
+                    ]
+                },
+                {
+                    "city": "Madurai",
+                    "type": "Religious + Heritage",
+                    "top_attractions": [
+                        "Meenakshi Amman Temple",
+                        "Thirumalai Nayakkar Palace",
+                        "Gandhi Memorial Museum",
+                        "Alagar Kovil",
+                        "Thiruparankundram Temple",
+                        "Koodal Azhagar Temple",
+                        "Vandiyur Mariamman Teppakulam",
+                        "Samanar Hills",
+                        "Pazhamudhir Solai",
+                        "Kazimar Big Mosque"
+                    ]
+                },
+                {
+                    "city": "Coimbatore",
+                    "type": "Industrial + Hill Gateway",
+                    "top_attractions": [
+                        "Adiyogi Statue",
+                        "Marudamalai Temple",
+                        "Siruvani Waterfalls",
+                        "VOC Park",
+                        "Gedee Car Museum",
+                        "Black Thunder Water Park",
+                        "Kovai Kondattam",
+                        "Dhyanalinga Temple",
+                        "Perur Pateeswarar Temple"
+                    ]
+                },
+                {
+                    "city": "Tanjavur",
+                    "type": "Heritage",
+                    "top_attractions": [
+                        "Brihadeeswarar Temple",
+                        "Tanjore Palace",
+                        "Saraswathi Mahal Library",
+                        "Thanjavur Art Gallery",
+                        "Schwartz Church",
+                        "Sivaganga Park",
+                        "Rajarajan Mani Mandapam"
+                    ]
+                },
+                {
+                    "city": "Kanchipuram",
+                    "type": "Temple Town",
+                    "top_attractions": [
+                        "Ekambareswarar Temple",
+                        "Kamakshi Amman Temple",
+                        "Kailasanathar Temple",
+                        "Varadaraja Perumal Temple",
+                        "Ulagalantha Perumal Temple",
+                        "Kanchi Kudil",
+                        "Silk Weaving Centers"
+                    ]
+                },
+                {
+                    "city": "Ooty",
+                    "type": "Hill Station",
+                    "top_attractions": [
+                        "Ooty Lake",
+                        "Botanical Garden",
+                        "Doddabetta Peak",
+                        "Nilgiri Mountain Railway",
+                        "Rose Garden",
+                        "Pykara Lake",
+                        "Emerald Lake",
+                        "Avalanche Lake"
+                    ]
+                },
+                {
+                    "city": "Kodaikanal",
+                    "type": "Hill Station",
+                    "top_attractions": [
+                        "Kodaikanal Lake",
+                        "Coaker's Walk",
+                        "Pillar Rocks",
+                        "Bryant Park",
+                        "Silver Cascade Falls",
+                        "Guna Caves",
+                        "Berijam Lake",
+                        "Green Valley View"
+                    ]
+                },
+                {
+                    "city": "Rameswaram",
+                    "type": "Pilgrimage + Coastal",
+                    "top_attractions": [
+                        "Ramanathaswamy Temple",
+                        "Dhanushkodi Beach",
+                        "Pamban Bridge",
+                        "Agni Theertham",
+                        "APJ Abdul Kalam Memorial",
+                        "Lakshmana Theertham"
+                    ]
+                }
+            ]
+        },
+        "Rajasthan": {
+            "priority_level": "Low",
+            "major_cities": [
+                {
+                    "city": "Jaipur",
+                    "top_attractions": [
+                        "Hawa Mahal",
+                        "Amber Fort"
+                    ]
+                },
+                {
+                    "city": "Udaipur",
+                    "top_attractions": [
+                        "City Palace",
+                        "Lake Pichola"
+                    ]
+                }
+            ]
+        },
+        "Kerala": {
+            "priority_level": "Low",
+            "major_cities": [
+                {
+                    "city": "Kochi",
+                    "top_attractions": [
+                        "Fort Kochi",
+                        "Chinese Fishing Nets"
+                    ]
+                },
+                {
+                    "city": "Munnar",
+                    "top_attractions": [
+                        "Tea Gardens",
+                        "Eravikulam National Park"
+                    ]
+                }
+            ]
+        },
+        "Karnataka": {
+            "priority_level": "Low",
+            "major_cities": [
+                {
+                    "city": "Bengaluru",
+                    "top_attractions": [
+                        "Lalbagh Botanical Garden",
+                        "Bangalore Palace"
+                    ]
+                },
+                {
+                    "city": "Mysuru",
+                    "top_attractions": [
+                        "Mysore Palace",
+                        "Chamundi Hills"
+                    ]
+                }
+            ]
+        },
+        "Maharashtra": {
+            "priority_level": "Low",
+            "major_cities": [
+                {
+                    "city": "Mumbai",
+                    "top_attractions": [
+                        "Gateway of India",
+                        "Marine Drive"
+                    ]
+                },
+                {
+                    "city": "Aurangabad",
+                    "top_attractions": [
+                        "Ajanta Caves",
+                        "Ellora Caves"
+                    ]
+                }
+            ]
+        },
+        "Uttar Pradesh": {
+            "priority_level": "Low",
+            "major_cities": [
+                {
+                    "city": "Agra",
+                    "top_attractions": [
+                        "Taj Mahal",
+                        "Agra Fort"
+                    ]
+                },
+                {
+                    "city": "Varanasi",
+                    "top_attractions": [
+                        "Kashi Vishwanath Temple",
+                        "Dashashwamedh Ghat"
+                    ]
+                }
+            ]
+        },
+        "Goa": {
+            "priority_level": "Low",
+            "major_cities": [
+                {
+                    "city": "North Goa",
+                    "top_attractions": [
+                        "Baga Beach",
+                        "Fort Aguada"
+                    ]
+                }
+            ]
+        }
+    }
+}

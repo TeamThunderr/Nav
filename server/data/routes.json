@@ -1,0 +1,161 @@
+{
+    "international_routes": {
+        "London-Chennai": {
+            "flight_1_stop": {
+                "avg_duration_hr": 11,
+                "cost_range": "£600-£900",
+                "comfort_score": 0.9,
+                "delay_risk": 0.2
+            },
+            "flight_2_stop": {
+                "avg_duration_hr": 15,
+                "cost_range": "£450-£700",
+                "comfort_score": 0.7,
+                "delay_risk": 0.25
+            }
+        },
+        "Dubai-Chennai": {
+            "direct_flight": {
+                "avg_duration_hr": 4,
+                "cost_range": "₹12000-₹20000",
+                "comfort_score": 0.85,
+                "delay_risk": 0.15
+            }
+        },
+        "Singapore-Chennai": {
+            "direct_flight": {
+                "avg_duration_hr": 4.5,
+                "cost_range": "₹15000-₹25000",
+                "comfort_score": 0.9,
+                "delay_risk": 0.18
+            }
+        }
+    },
+    "inter_state_routes": {
+        "Mumbai-Chennai": {
+            "flight": {
+                "avg_duration_hr": 2,
+                "cost_range": "₹3500-₹7000",
+                "comfort_score": 0.85,
+                "delay_risk": 0.22
+            },
+            "train": {
+                "avg_duration_hr": 22,
+                "cost_range": "₹900-₹2500",
+                "comfort_score": 0.6,
+                "delay_risk": 0.18
+            }
+        },
+        "Delhi-Chennai": {
+            "flight": {
+                "avg_duration_hr": 3,
+                "cost_range": "₹4000-₹8000",
+                "comfort_score": 0.88,
+                "delay_risk": 0.2
+            },
+            "train": {
+                "avg_duration_hr": 28,
+                "cost_range": "₹1200-₹3000",
+                "comfort_score": 0.55,
+                "delay_risk": 0.2
+            }
+        },
+        "Bengaluru-Chennai": {
+            "flight": {
+                "avg_duration_hr": 1,
+                "cost_range": "₹2500-₹5000",
+                "comfort_score": 0.8,
+                "delay_risk": 0.25
+            },
+            "train": {
+                "avg_duration_hr": 5,
+                "cost_range": "₹400-₹1200",
+                "comfort_score": 0.7,
+                "delay_risk": 0.15
+            },
+            "bus": {
+                "avg_duration_hr": 6,
+                "cost_range": "₹600-₹1500",
+                "comfort_score": 0.6,
+                "delay_risk": 0.18
+            }
+        }
+    },
+    "intra_state_routes": {
+        "Chennai-Madurai": {
+            "flight": {
+                "avg_duration_hr": 1.2,
+                "cost_range": "₹3000-₹6000",
+                "comfort_score": 0.85,
+                "delay_risk": 0.25
+            },
+            "train": {
+                "avg_duration_hr": 6,
+                "cost_range": "₹500-₹1500",
+                "comfort_score": 0.7,
+                "delay_risk": 0.15
+            },
+            "bus": {
+                "avg_duration_hr": 8,
+                "cost_range": "₹700-₹1800",
+                "comfort_score": 0.6,
+                "delay_risk": 0.2
+            }
+        },
+        "Chennai-Coimbatore": {
+            "flight": {
+                "avg_duration_hr": 1,
+                "cost_range": "₹2800-₹5500",
+                "comfort_score": 0.85,
+                "delay_risk": 0.22
+            },
+            "train": {
+                "avg_duration_hr": 7,
+                "cost_range": "₹600-₹1600",
+                "comfort_score": 0.7,
+                "delay_risk": 0.15
+            }
+        },
+        "Madurai-Rameswaram": {
+            "train": {
+                "avg_duration_hr": 3,
+                "cost_range": "₹200-₹500",
+                "comfort_score": 0.65,
+                "delay_risk": 0.1
+            },
+            "bus": {
+                "avg_duration_hr": 4,
+                "cost_range": "₹300-₹700",
+                "comfort_score": 0.6,
+                "delay_risk": 0.15
+            }
+        }
+    },
+    "intra_city_modes": {
+        "metro": {
+            "cost_per_km": 5,
+            "comfort_score": 0.75,
+            "delay_risk": 0.05
+        },
+        "cab": {
+            "cost_per_km": 15,
+            "comfort_score": 0.9,
+            "delay_risk": 0.1
+        },
+        "auto": {
+            "cost_per_km": 12,
+            "comfort_score": 0.65,
+            "delay_risk": 0.12
+        },
+        "walk": {
+            "cost_per_km": 0,
+            "comfort_score": 0.5,
+            "delay_risk": 0.01
+        },
+        "rental_bike": {
+            "cost_per_km": 8,
+            "comfort_score": 0.7,
+            "delay_risk": 0.08
+        }
+    }
+}
