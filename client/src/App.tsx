@@ -2,19 +2,27 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import PlannerPage from './pages/PlannerPage';
 import SimulationPage from './pages/SimulationPage';
+import DemoPanel from './pages/DemoPanel';
+import DashboardPage from './pages/DashboardPage';
 
 export default function App() {
     return (
         <BrowserRouter>
             <Routes>
-                {/* Screen 1: Landing / Start Planning */}
+                {/* Screen 1: Landing */}
                 <Route path="/" element={<LandingPage />} />
 
-                {/* Screen 2: Itinerary Review (will be built next) */}
+                {/* Screen 5: Minimal Dashboard */}
+                <Route path="/dashboard" element={<DashboardPage />} />
+
+                {/* Screen 2: Itinerary Review */}
                 <Route path="/itinerary" element={<PlannerPage />} />
 
-                {/* Screen 5: Demo / Simulation Panel */}
+                {/* Screen 3: Live Trip View */}
                 <Route path="/simulation" element={<SimulationPage />} />
+
+                {/* Screen 4: Judge / Demo Control Panel */}
+                <Route path="/demo" element={<DemoPanel />} />
 
                 {/* Legacy redirect */}
                 <Route path="/planner" element={<Navigate to="/" replace />} />

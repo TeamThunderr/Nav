@@ -140,8 +140,8 @@ export default function LandingPage() {
             {/* Gradient overlay keeps UI text readable */}
             <div className="landing-bg" />
 
-            {/* â”€â”€ Nav â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-            <header className="landing-nav">
+            {/* Navigation Overlay */}
+            <header className="landing-nav" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '30px 40px' }}>
                 <div className="landing-logo">
                     <div className="logo-mark">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -150,14 +150,14 @@ export default function LandingPage() {
                             <path d="M2 12l10 5 10-5" stroke="#00c9ff" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
                         </svg>
                     </div>
-                    <span className="logo-text">TRAVAULT</span>
+                    TRAVAULT
                 </div>
-
-                {/* Live status pill */}
-                <div className="nav-status">
-                    <span className="status-pulse" />
-                    <span>AI Engine Online</span>
-                </div>
+                <button className="lp-dashboard-btn" onClick={() => navigate('/dashboard')}>
+                    My Trips
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                </button>
             </header>
 
             {/* â”€â”€ Hero â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
