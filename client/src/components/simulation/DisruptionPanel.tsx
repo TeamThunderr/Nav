@@ -26,7 +26,7 @@ export default function DisruptionPanel({
     const pendingActivities = activities.slice(activeActIdx);
     const [lateStart, setLateStart] = useState('09:45');
     const [transitDrift, setTransitDrift] = useState(25);
-    const [crowdActId, setCrowdActId] = useState<number>(pendingActivities[0]?.id ?? 0);
+    const [crowdActId, setCrowdActId] = useState<string>(pendingActivities[0]?.id ?? '');
     const [showLateForm, setShowLateForm] = useState(false);
     const [showTransitForm, setShowTransitForm] = useState(false);
     const [showCrowdForm, setShowCrowdForm] = useState(false);
@@ -46,7 +46,7 @@ export default function DisruptionPanel({
     };
 
     const fireTransitDelay = () => {
-        const affectedFromId = activities[1]?.id ?? activities[0]?.id ?? 0;
+        const affectedFromId = activities[1]?.id ?? activities[0]?.id ?? '';
         onDisruption({
             id: makeId(), type: 'transit_delay', timestamp: nowISO(),
             payload: { etaDriftMins: transitDrift, affectedFromId },
@@ -148,7 +148,7 @@ export default function DisruptionPanel({
                         <select
                             className="dp-select"
                             value={crowdActId}
-                            onChange={e => setCrowdActId(Number(e.target.value))}
+                            onChange={e => setCrowdActId(e.target.value)}
                         >
                             {pendingActivities.length === 0 && (
                                 <option disabled>All activities completed</option>

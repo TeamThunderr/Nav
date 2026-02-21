@@ -17,7 +17,7 @@ interface Props {
     center: [number, number];
     activeIdx: number;
     rainMode: boolean;
-    disruptedIds?: Set<number>;
+    disruptedIds?: Set<string>;
 }
 
 export default function SimulationMap({ activities, center, activeIdx, rainMode, disruptedIds = new Set() }: Props) {

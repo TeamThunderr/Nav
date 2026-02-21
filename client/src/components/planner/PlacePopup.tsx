@@ -53,7 +53,7 @@ export default function PlacePopup({ activity, onClose }: Props) {
                         className="popup-num"
                         style={{ background: color }}
                     >
-                        {(activity.id % 10) || 10}
+                        {(parseInt(activity.id) % 10) || 10}
                     </div>
                     {/* Close btn */}
                     <button className="popup-close" onClick={onClose}>

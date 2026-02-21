@@ -7,9 +7,9 @@ import type { Activity } from './mockItinerary';
 export type DisruptionType = 'late_start' | 'transit_delay' | 'crowd_report' | 'weather' | 'manual_edit';
 
 export interface LateStartPayload { plannedStart: string; actualStart: string; delayMins: number; }
-export interface TransitDelayPayload { etaDriftMins: number; affectedFromId: number; }
-export interface CrowdReportPayload { activityId: number; crowdLevel: 'moderate' | 'high'; }
-export interface WeatherPayload { condition: 'rain' | 'heatwave'; affectedIds: number[]; }
+export interface TransitDelayPayload { etaDriftMins: number; affectedFromId: string; }
+export interface CrowdReportPayload { activityId: string; crowdLevel: 'moderate' | 'high'; }
+export interface WeatherPayload { condition: 'rain' | 'heatwave'; affectedIds: string[]; }
 
 export type DisruptionPayload =
     | LateStartPayload
@@ -47,8 +47,8 @@ export interface AIProposal {
         activitiesPreserved: number;
     };
     action: ProposalAction;
-    newOrder?: number[];           // activity IDs in new order (for reorder)
-    swapTargetId?: number;         // activity ID being replaced (for swap)
+    newOrder?: string[];           // activity IDs in new order (for reorder)
+    swapTargetId?: string;         // activity ID being replaced (for swap)
     swapAlternative?: Omit<Activity, 'id' | 'time'>; // replacement activity
     willCreateVersion: number;     // e.g. 2 meaning "Version 2"
 }

@@ -1,7 +1,7 @@
 const { parseIntent } = require('../agents/intentAgent');
 const axios = require('axios');
 
-const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434/api/generate';
+const OLLAMA_URL = process.env.OLLAMA_URL;
 const MODEL_NAME = process.env.OLLAMA_MODEL || 'llama3';
 
 /**
@@ -79,8 +79,12 @@ Assistant:`;
         return res.json({ reply });
 
     } catch (err) {
-        console.error('[intent.controller/chat]', err.message);
-        return res.status(500).json({ reply: "I'm having trouble connecting right now. Please try again in a moment." });
+        console.error('[intent.controller/chat] FAILED calling Ollama at:', OLLAMA_URL);
+        console.error('Error Details:', err.response?.data || err.message);
+        return res.status(500).json({
+            error: 'Ollama connection failed',
+            reply: "I'm having trouble connecting right now. Please try again in a moment."
+        });
     }
 }
 
