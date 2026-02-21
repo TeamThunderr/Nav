@@ -1,0 +1,66 @@
+// ── TRAVAULT Live Trip Control — Shared Event-Driven Contracts ──────────────
+// All AI suggestions flow through these types. No silent state mutation.
+
+import type { Activity } from './mockItinerary';
+
+// ── Disruption Event ─────────────────────────────────────────────────────────
+export type DisruptionType = 'late_start' | 'transit_delay' | 'crowd_report' | 'weather';
+
+export interface LateStartPayload { plannedStart: string; actualStart: string; delayMins: number; }
+export interface TransitDelayPayload { etaDriftMins: number; affectedFromId: number; }
+export interface CrowdReportPayload { activityId: number; crowdLevel: 'moderate' | 'high'; }
+export interface WeatherPayload { condition: 'rain' | 'heatwave'; affectedIds: number[]; }
+
+export type DisruptionPayload =
+    | LateStartPayload
+    | TransitDelayPayload
+    | CrowdReportPayload
+    | WeatherPayload;
+
+export interface DisruptionEvent {
+    id: string;
+    type: DisruptionType;
+    payload: DisruptionPayload;
+    timestamp: string; // ISO
+}
+
+// ── AI Proposal ──────────────────────────────────────────────────────────────
+// Generated deterministically from a DisruptionEvent.
+// NEVER applied to state until user explicitly accepts.
+
+export type ProposalAction =
+    | 'reorder'       // shift activities around
+    | 'swap'          // replace one activity with an alternative
+    | 'compress'      // shorten buffer between activities
+    | 'drop';         // remove a low-priority activity
+
+export interface AIProposal {
+    id: string;
+    sourceEventId: string;
+    type: DisruptionType;
+    title: string;           // e.g. "Late Start Recovery"
+    reason: string;          // plain English — shown to user
+    explanation: string;     // deeper "Ask Why" content
+    impact: {
+        resilienceDelta: number;   // positive = improvement
+        delayMinutes: number;      // how much delay this adds
+        activitiesPreserved: number;
+    };
+    action: ProposalAction;
+    newOrder?: number[];           // activity IDs in new order (for reorder)
+    swapTargetId?: number;         // activity ID being replaced (for swap)
+    swapAlternative?: Omit<Activity, 'id' | 'time'>; // replacement activity
+    willCreateVersion: number;     // e.g. 2 meaning "Version 2"
+}
+
+// ── Itinerary Version ────────────────────────────────────────────────────────
+// Immutable snapshot created each time user accepts a proposal.
+
+export interface ItineraryVersion {
+    version: number;
+    acceptedAt: string;         // ISO timestamp
+    reason: string;             // plain English summary
+    resilienceScore: number;
+    disruptionType: DisruptionType;
+    snapshot: Activity[];       // full ordered list at time of accept
+}

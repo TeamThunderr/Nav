@@ -1,4 +1,5 @@
 import type { Activity } from '../../data/mockItinerary';
+import type { ItineraryVersion } from '../../data/tripControl.types';
 
 type Status = 'done' | 'active' | 'delayed' | 'rerouted' | 'upcoming';
 
@@ -7,6 +8,9 @@ interface Props {
     activeIdx: number;
     rainMode: boolean;
     disruptedIds?: Set<number>;
+    crowdReportedIds?: Set<number>;
+    etaDriftMinutes?: number;
+    versions?: ItineraryVersion[];
 }
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -24,11 +28,26 @@ const CAT_ICON: Record<string, string> = {
     hotel: '🏨',
 };
 
-export default function LiveTimeline({ activities, activeIdx, rainMode, disruptedIds = new Set() }: Props) {
+export default function LiveTimeline({
+    activities,
+    activeIdx,
+    rainMode,
+    disruptedIds = new Set(),
+    crowdReportedIds = new Set(),
+    etaDriftMinutes,
+    versions = [],
+}: Props) {
+    // Which version changed this activity? (for version badge)
+    const versionedActivityId: number | null =
+        versions.length > 1
+            ? (versions[versions.length - 1].snapshot[0]?.id ?? null)
+            : null;
+
     function getStatus(idx: number, act: Activity): Status {
         if (idx < activeIdx) return 'done';
         if (idx === activeIdx) return 'active';
         if (rainMode && disruptedIds.has(act.id)) return 'delayed';
+        if (crowdReportedIds.has(act.id)) return 'rerouted';
         return 'upcoming';
     }
 
@@ -38,6 +57,8 @@ export default function LiveTimeline({ activities, activeIdx, rainMode, disrupte
                 const status = getStatus(idx, act);
                 const isActive = status === 'active';
                 const isDisrupted = status === 'delayed' || status === 'rerouted';
+                const hasCrowd = crowdReportedIds.has(act.id);
+                const isVersioned = act.id === versionedActivityId && versions.length > 1;
 
                 return (
                     <div
@@ -66,13 +87,27 @@ export default function LiveTimeline({ activities, activeIdx, rainMode, disrupte
                                     {isDisrupted && <span className="lt-chip-icon">⚠</span>}
                                     {STATUS_LABEL[status]}
                                 </span>
+                                {isVersioned && (
+                                    <span className="lt-version-badge">v{versions.length}</span>
+                                )}
                             </div>
                             <p className="lt-name">{act.name}</p>
-                            {act.duration && (
-                                <p className="lt-dur">{act.duration}</p>
+                            {act.duration && <p className="lt-dur">{act.duration}</p>}
+
+                            {/* ETA drift label on active activity */}
+                            {isActive && etaDriftMinutes && etaDriftMinutes > 0 && (
+                                <p className="lt-drift-label">+{etaDriftMinutes} min ETA drift</p>
                             )}
-                            {isDisrupted && (
-                                <p className="lt-warn-msg">Rain disruption — AI is optimising</p>
+
+                            {/* Crowd warning chip */}
+                            {hasCrowd && (
+                                <p className="lt-crowd-chip">👥 High crowds reported</p>
+                            )}
+
+                            {isDisrupted && !hasCrowd && (
+                                <p className="lt-warn-msg">
+                                    {rainMode ? 'Rain disruption — AI optimising' : 'Disruption detected'}
+                                </p>
                             )}
                         </div>
                     </div>
