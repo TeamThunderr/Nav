@@ -129,22 +129,24 @@ export default function PlannerPage() {
             try {
                 const plan = JSON.parse(stored) as Itinerary;
                 const intent = storedIntent ? JSON.parse(storedIntent) : null;
-                // Clear it so a refresh re-fetches fresh data
-                sessionStorage.removeItem('travault_plan');
+                // Keep the plan in sessionStorage so the user can refresh without re-fetching.
+                // LandingPage overwrites it when the user starts a new trip.
                 setItinerary(plan);
                 setCurrentIntent(intent);
                 setPhase('ready');
                 return;
             } catch {
                 // Corrupted data — fall through to re-fetch
+                sessionStorage.removeItem('travault_plan');
             }
         }
 
-        // Fallback: re-run the full pipeline (refresh scenario)
+        // Fallback: re-run the full pipeline (user landed here directly without going through home)
         const storedIntentObj = storedIntent ? JSON.parse(storedIntent) : null;
         loadPlan(rawQuery, storedIntentObj?.city ? storedIntentObj : null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
 
     // ── Chat sidebar handler — re-parses and re-generates ─────────
     const handleUpdatePlan = async (newIntent: any) => {
@@ -263,6 +265,7 @@ export default function PlannerPage() {
                         onUpdatePlan={handleUpdatePlan}
                         initialQuery={rawQuery}
                         currentIntent={currentIntent}
+                        itinerary={itinerary}
                     />
                 </aside>
             </div>

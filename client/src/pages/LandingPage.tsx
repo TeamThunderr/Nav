@@ -154,8 +154,10 @@ export default function LandingPage() {
             } catch (parseErr) {
                 console.warn('[LandingPage] Intent parse failed, using minimal intent:', parseErr);
                 // Fallback: extract city from text as best guess
+                // Try to find a capitalized word (e.g., "Paris") or just the first word
+                const cityMatch = trimmed.match(/\b([A-Z][a-z]{2,})\b/) || trimmed.match(/\b([A-Za-z]{3,})\b/);
                 intent = {
-                    city: trimmed.match(/\b([A-Z][a-z]+)\b/)?.[1] || 'Chennai',
+                    city: cityMatch ? cityMatch[1] : 'Chennai',
                     start_date: null,
                     end_date: null,
                     group_type: null,
@@ -163,6 +165,7 @@ export default function LandingPage() {
                     confidence: 0.3,
                 };
             }
+
 
             // Step 2: Generate full plan from POI data
             setLoadingMsg('🗺️ Building your itinerary…');

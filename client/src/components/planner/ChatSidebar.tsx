@@ -5,7 +5,9 @@ interface ChatSidebarProps {
     onUpdatePlan: (newIntent: any) => void;
     initialQuery?: string;
     currentIntent?: any;
+    itinerary?: any; // Full itinerary object for context
 }
+
 
 const SUGGESTIONS = [
     "Add Marina Beach",
@@ -15,7 +17,30 @@ const SUGGESTIONS = [
     "Remove the first activity"
 ];
 
-export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIntent }: ChatSidebarProps) {
+// Keywords that signal the user wants to change the plan (triggers parseIntent + regenerate)
+const PLAN_CHANGE_KEYWORDS = [
+    'add', 'remove', 'delete', 'change', 'update', 'replace', 'swap',
+    'budget', 'luxury', 'slow', 'fast', 'adventur', 'relax', 'romantic',
+    'historical', 'temple', 'beach', 'food', 'restaurant', 'hotel', 'avoid',
+    'instead', 'prefer', 'show me', 'include', 'exclude', 'skip',
+    'move', 'shift', 'reorder', 'rearrange', 'different'
+];
+
+function isPlanChangeRequest(text: string): boolean {
+    const lower = text.toLowerCase();
+    return PLAN_CHANGE_KEYWORDS.some(kw => lower.includes(kw));
+}
+
+export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIntent, itinerary }: ChatSidebarProps) {
+    // Generate a concise summary of the plan for LLM context
+    const getItinerarySummary = () => {
+        if (!itinerary || !itinerary.days) return '';
+        return itinerary.days.map((day: any) => {
+            const activities = day.activities.map((act: any) => `- ${act.time}: ${act.name} (${act.duration})`).join('\n');
+            return `--- ${day.label} (${day.date}) ---\n${activities}`;
+        }).join('\n\n');
+    };
+
     // Load chat history from sessionStorage or start fresh
     const [messages, setMessages] = useState<{ role: 'user' | 'ai'; text: string }[]>(() => {
         const saved = sessionStorage.getItem('travault_chat_history');
@@ -74,18 +99,38 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
         setIsLoading(true);
 
         try {
-            // Include context in the text for the assistant
-            const data = await api.parseIntent({
-                transcript: textToSend,
-                previousIntent: currentIntent
-            }) as any;
+            if (isPlanChangeRequest(textToSend)) {
+                // ── Plan modification: parse intent → regenerate the plan ──
+                const data = await api.parseIntent({
+                    transcript: textToSend,
+                    previousIntent: currentIntent
+                }) as any;
 
-            const aiComment = data.intent.ai_comment || "I've updated your plan as requested! What else can I do for you?";
-            setMessages(prev => [...prev, { role: 'ai', text: aiComment }]);
-            onUpdatePlan(data.intent);
+                const aiComment = data.intent?.ai_comment && data.intent.ai_comment !== "I've updated your plan!"
+                    ? data.intent.ai_comment
+                    : "Done! I've updated your plan based on that. Anything else you'd like to tweak?";
+
+                setMessages(prev => [...prev, { role: 'ai', text: aiComment }]);
+                onUpdatePlan(data.intent);
+            } else {
+                // ── Casual conversation: free-text Ollama response ──
+                const data = await api.chatWithAssistant({
+                    message: textToSend,
+                    context: {
+                        ...currentIntent,
+                        itinerarySummary: getItinerarySummary()
+                    }
+                }) as any;
+
+                setMessages(prev => [...prev, { role: 'ai', text: data.reply }]);
+            }
+
         } catch (err) {
             console.error('[ChatSidebar] Request failed:', err);
-            setMessages(prev => [...prev, { role: 'ai', text: "I'm having a bit of trouble connecting to my brain, but I'll try my best to help. Could you try rephrasing that?" }]);
+            setMessages(prev => [...prev, {
+                role: 'ai',
+                text: "I'm having a bit of trouble connecting right now. Could you try again?"
+            }]);
         } finally {
             setIsLoading(false);
         }

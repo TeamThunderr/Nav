@@ -114,6 +114,7 @@ async function generateItinerary(payload) {
     };
 }
 
+// ── CITY_SPOTS: fallback static POI data with real coordinates ─────────────
 const CITY_SPOTS = {
     "Chennai": {
         "Marina Beach": { coords: [80.2824, 13.0491], desc: "The world's second-longest beach, offering stunning sunrise views and local street food stalls." },
@@ -228,9 +229,40 @@ const CITY_SPOTS = {
     }
 };
 
+// ── City ID prefix map for poi_dataset.json ───────────────────────────────
+function getCityPrefix(city) {
+    const MAP = {
+        'Chennai': 'poi_',
+        'Madurai': 'mdu_',
+        'Coimbatore': 'cbe_',
+        'Tanjavur': 'tjv_',
+        'Tanjore': 'tjv_',
+        'Kanchipuram': 'knc_',
+        'Ooty': 'ooty_',
+        'Kodaikanal': 'kdk_',
+        'Rameswaram': 'rmw_',
+        'Jaipur': 'jpr_',
+        'Udaipur': 'udr_',
+        'Kochi': 'kch_',
+        'Munnar': 'mun_',
+        'Bengaluru': 'blr_',
+        'Bangalore': 'blr_',
+        'Mysuru': 'mys_',
+        'Mysore': 'mys_',
+        'Mumbai': 'mum_',
+        'Agra': 'agr_',
+        'Varanasi': 'var_',
+        'North Goa': 'goa_',
+        'Goa': 'goa_',
+        'Aurangabad': 'aur_',
+    };
+    return MAP[city] || '';
+}
+
 /**
- * Generate a plan based on user intent using real JSON data.
- * @param {object} intent - { city, start_date, end_date, travel_style, group_type }
+ * Generate a plan based on user intent using poi_dataset.json for rich POI data.
+ * Falls back to CITY_SPOTS for cities not yet in poi_dataset.
+ * @param {object} intent - { city, start_date, end_date, travel_style, group_type, pace, ... }
  */
 async function generatePlanFromIntent(intent) {
     const {
@@ -245,170 +277,210 @@ async function generatePlanFromIntent(intent) {
         positional_overrides = []
     } = intent;
 
-    const activeCity = city || 'Chennai';
-    console.log(`[ItineraryService] Generating plan for city: ${activeCity}`);
+    const activeCity = (city || 'Chennai').trim();
+    console.log(`[ItineraryService] Generating plan for city: ${activeCity} (poi_dataset)`);
 
-    // Load data
-    const destinations = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/destinations.json'), 'utf8'));
+    // ── Load data files ────────────────────────────────────────────
+    const ALL_POIS = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/poi_dataset.json'), 'utf8'));
     const nearby = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/nearby.json'), 'utf8'));
+    const destinations = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/destinations.json'), 'utf8'));
 
-    // Find city data
-    let cityData = null;
+    // ── Find city in poi_dataset (match by name, cluster prefix, or poi_id prefix) ──
+    const cityLower = activeCity.toLowerCase();
+
+    // Better city matching: try to find a "prefix" or a canonical city name that matches
+    let matchedCity = activeCity;
+    const allKnownCities = Object.keys(CITY_SPOTS);
+    const fuzzyMatch = allKnownCities.find(c =>
+        c.toLowerCase().includes(cityLower) || cityLower.includes(c.toLowerCase())
+    );
+    if (fuzzyMatch) matchedCity = fuzzyMatch;
+
+    const prefix = getCityPrefix(matchedCity);
+    const cityPOIs = ALL_POIS.filter(poi =>
+        (prefix && poi.poi_id?.startsWith(prefix)) ||
+        (poi.cluster || '').toLowerCase().includes(cityLower) ||
+        (poi.cluster || '').toLowerCase().includes(matchedCity.toLowerCase())
+    );
+
+    // ── Find city display name from destinations.json (for nearby food lookup) ──
+    let cityDisplayName = matchedCity;
     let stateName = '';
-    const cityNameLower = activeCity.toLowerCase();
-
+    const cityMatchingLower = matchedCity.toLowerCase();
     for (const [state, data] of Object.entries(destinations.India)) {
-        const found = data.major_cities?.find(c => c.city.toLowerCase() === cityNameLower);
-        if (found) {
-            cityData = found;
-            stateName = state;
-            break;
-        }
+        const found = data.major_cities?.find(c => c.city.toLowerCase() === cityMatchingLower);
+        if (found) { cityDisplayName = found.city; stateName = state; break; }
     }
 
-    if (!cityData) throw new Error(`City ${activeCity} not found in database`);
 
-    const cityDisplayName = cityData.city;
-    const citySpots = CITY_SPOTS[cityDisplayName] || {};
+    // ── Fallback: build POIs from CITY_SPOTS if poi_dataset has none ──
+    const citySpots = CITY_SPOTS[cityDisplayName] || CITY_SPOTS[activeCity] || {};
+    let workingPOIs;
 
-    // Calculate days
+    if (cityPOIs.length === 0) {
+        workingPOIs = Object.entries(citySpots).map(([name, info]) => ({
+            poi_id: `synth_${name.replace(/ /g, '_')}`,
+            name,
+            category: 'attraction',
+            lat: info.coords[1],
+            lng: info.coords[0],
+            avg_duration_min: 90,
+            cost_level: 'medium',
+            energy_cost: 0.5,
+            weather_sensitive: false,
+            crowd_sensitivity: 0.5,
+            best_time: 'morning',
+            desc: info.desc
+        }));
+    } else {
+        workingPOIs = cityPOIs;
+    }
+
+    if (workingPOIs.length === 0) {
+        throw new Error(`City "${activeCity}" not found. Supported: Chennai, Madurai, Ooty, Jaipur, Mumbai, and more.`);
+    }
+
+    // ── Filter exclusions ──────────────────────────────────────────
+    let filteredPOIs = workingPOIs.filter(p =>
+        !excluded_spots.some(ex => p.name.toLowerCase().includes(ex.toLowerCase()))
+    );
+
+    // ── Sort: preferred first, then morning→afternoon→evening ──────
+    const bestTimeScore = { morning: 3, afternoon: 2, evening: 1, full_day: 0 };
+    filteredPOIs.sort((a, b) => {
+        const aPref = preferred_spots.some(sp => a.name.toLowerCase().includes(sp.toLowerCase())) ? 10 : 0;
+        const bPref = preferred_spots.some(sp => b.name.toLowerCase().includes(sp.toLowerCase())) ? 10 : 0;
+        return (bPref - aPref) || ((bestTimeScore[b.best_time] || 0) - (bestTimeScore[a.best_time] || 0));
+    });
+
+    // ── Day count ──────────────────────────────────────────────────
     const start = new Date(start_date || new Date().toISOString().split('T')[0]);
-    const end = new Date(end_date || new Date(start.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
-    const diffTime = Math.abs(end - start);
-    const numDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    const end = new Date(end_date || new Date(start.getTime() + 2 * 86400000).toISOString().split('T')[0]);
+    const numDays = Math.max(1, Math.ceil(Math.abs(end - start) / 86400000) + 1);
 
-    // Filter and distribute attractions
-    let allAttractions = cityData.top_attractions || [];
-
-    // 1. Remove excluded spots
-    if (excluded_spots.length > 0) {
-        allAttractions = allAttractions.filter(a => !excluded_spots.includes(a));
-    }
-
-    // 2. Add preferred spots (and move to front)
-    if (preferred_spots.length > 0) {
-        // Remove them from existing list first to avoid duplicates
-        const filtered = allAttractions.filter(a => !preferred_spots.includes(a));
-        allAttractions = [...preferred_spots, ...filtered];
-    }
-
-    const attractionsPerDay = Math.ceil(allAttractions.length / numDays);
+    const spotsPerDay = pace === 'slow' ? 2 : pace === 'fast' ? 4 : 3;
+    const paceMult = pace === 'slow' ? 1.4 : pace === 'fast' ? 0.7 : 1.0;
+    const SLOTS = ['10:00 AM', '01:00 PM', '03:30 PM', '05:30 PM'];
 
     const days = [];
+
     for (let i = 0; i < numDays; i++) {
         const dayNumber = i + 1;
+        const dayPOIs = filteredPOIs.slice(i * spotsPerDay, (i + 1) * spotsPerDay).slice();
         const dayOverrides = positional_overrides.filter(o => o.day === dayNumber);
+        const dayActivities = [];
 
-        // Initial set of attractions for this day
-        let dayAttractions = allAttractions.slice(i * attractionsPerDay, (i + 1) * attractionsPerDay).slice(0, 3);
-
-        // Apply positional overrides (e.g., "Marina Beach as 2nd spot")
-        dayOverrides.forEach(override => {
-            const { spot, index } = override;
-            const targetIdx = index - 1; // Convert 1-based index to 0-based
-
-            if (targetIdx >= 0 && targetIdx < 3) {
-                // Remove the spot if it already exists in the day's list to avoid duplicates
-                dayAttractions = dayAttractions.filter(s => s !== spot);
-
-                // Insert the spot at the desired index
-                dayAttractions.splice(targetIdx, 0, spot);
-
-                // Keep only the top 3 spots for the day
-                dayAttractions = dayAttractions.slice(0, 3);
+        // Apply positional overrides
+        dayOverrides.forEach(({ spot, index }) => {
+            const idx = (index || 1) - 1;
+            const poi = filteredPOIs.find(p => p.name.toLowerCase() === spot.toLowerCase());
+            if (poi && idx >= 0) {
+                const existing = dayPOIs.findIndex(p => p.name === poi.name);
+                if (existing !== -1) dayPOIs.splice(existing, 1);
+                dayPOIs.splice(idx, 0, poi);
+                dayPOIs.splice(spotsPerDay);
             }
         });
 
-        const dayActivities = [];
+        if (dayPOIs.length === 0) break;
 
-        // Helper to pick a restaurant
-        const getFood = (attractionIdx) => {
-            const attrName = dayAttractions[attractionIdx] || dayAttractions[0];
-            const foodList = nearby[stateName]?.[cityDisplayName]?.[attrName]?.nearby_food || [];
-
+        // Helper: get nearby food name
+        const getFood = (poiName) => {
+            const foodList = nearby[stateName]?.[cityDisplayName]?.[poiName]?.nearby_food || [];
             if (food_preference && foodList.length > 0) {
-                const preferenceLower = food_preference.toLowerCase();
-                const matched = foodList.filter(f => f.toLowerCase().includes(preferenceLower));
+                const pref = food_preference.toLowerCase();
+                const matched = foodList.filter(f => f.toLowerCase().includes(pref));
                 if (matched.length > 0) return matched[Math.floor(Math.random() * matched.length)];
             }
-
             return foodList.length > 0 ? foodList[Math.floor(Math.random() * foodList.length)] : 'Local Restaurant';
         };
 
-        // 1. Breakfast (08:00 AM)
+        // Helper: format duration
+        const durStr = (min) => {
+            if (!min) return '1.5 hr';
+            const h = Math.floor(min / 60), m = min % 60;
+            return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h} hr`) : `${m} min`;
+        };
+
+        // Breakfast
         dayActivities.push({
             id: `food-b-${Date.now()}-${i}`,
-            name: `${getFood(0)} (Breakfast)`,
+            name: `${getFood(dayPOIs[0]?.name)} (Breakfast)`,
             category: 'food',
             time: '08:00 AM',
             duration: '1 hr',
-            description: 'Start your day with a traditional breakfast at a local favorite.',
-            coords: citySpots[dayAttractions[0]]?.coords || [80.2707, 13.0827],
-            nearby_food: [],
-            nearby_accommodation: []
+            description: 'Start your day with a traditional breakfast at a local favourite.',
+            coords: [dayPOIs[0]?.lng || 80.2707, dayPOIs[0]?.lat || 13.0827],
+            nearby_food: [], nearby_accommodation: []
         });
 
-        // 2. Attractions interspereced with Lunch
-        dayAttractions.forEach((name, idx) => {
-            const spotInfo = citySpots[name] || {};
-            const coords = spotInfo.coords || [80.2707 + (Math.random() - 0.5) * 0.05, 13.0827 + (Math.random() - 0.5) * 0.05];
-            const nearbyInfo = nearby[stateName]?.[cityDisplayName]?.[name] || {};
-
-            const attractionDuration = pace === 'slow' ? '3h' : pace === 'fast' ? '1.5h' : '2h';
-            const lunchDuration = pace === 'slow' ? '2 hrs' : pace === 'fast' ? '1 hr' : '1.5 hrs';
+        dayPOIs.forEach((poi, idx) => {
+            const coords = [poi.lng, poi.lat];
+            const nearbyInfo = nearby[stateName]?.[cityDisplayName]?.[poi.name] || {};
+            const rawDur = Math.round((poi.avg_duration_min || 90) * paceMult);
+            const desc = poi.desc || citySpots[poi.name]?.desc
+                || `A top-rated destination in ${cityDisplayName}. Discover local heritage and culture.`;
 
             dayActivities.push({
                 id: `act-${Date.now()}-${i}-${idx}`,
-                name: name,
-                category: 'attraction',
-                time: idx === 0 ? '10:00 AM' : idx === 1 ? '02:30 PM' : '04:30 PM',
-                duration: attractionDuration,
-                description: spotInfo.desc || `A top-rated cultural destination in ${cityDisplayName}. Discover local heritage and architecture.`,
-                coords: coords,
+                name: poi.name,
+                category: poi.category || 'attraction',
+                time: SLOTS[idx] || SLOTS[SLOTS.length - 1],
+                duration: durStr(rawDur),
+                description: desc,
+                coords,
+                best_time: poi.best_time,
+                crowd_sensitivity: poi.crowd_sensitivity,
+                weather_sensitive: poi.weather_sensitive,
+                cost_level: poi.cost_level,
                 nearby_food: nearbyInfo.nearby_food || [],
                 nearby_accommodation: nearbyInfo.nearby_accommodation || []
             });
 
-            // Insert Lunch after first attraction
+            // Lunch after 1st attraction
             if (idx === 0) {
                 dayActivities.push({
                     id: `food-l-${Date.now()}-${i}`,
-                    name: `${getFood(0)} (Lunch)`,
+                    name: `${getFood(poi.name)} (Lunch)`,
                     category: 'food',
-                    time: '12:30 PM',
-                    duration: lunchDuration,
+                    time: '12:00 PM',
+                    duration: pace === 'slow' ? '1.5 hr' : '1 hr',
                     description: 'Relax and enjoy local delicacies for lunch.',
-                    coords: coords,
-                    nearby_food: [],
-                    nearby_accommodation: []
+                    coords,
+                    nearby_food: [], nearby_accommodation: []
                 });
             }
         });
 
-        // 3. Dinner (07:30 PM)
+        // Dinner
+        const lastPOI = dayPOIs[dayPOIs.length - 1];
         dayActivities.push({
             id: `food-d-${Date.now()}-${i}`,
-            name: `${getFood(dayAttractions.length - 1)} (Dinner)`,
+            name: `${getFood(lastPOI?.name)} (Dinner)`,
             category: 'food',
             time: '07:30 PM',
-            duration: '2 hrs',
-            description: 'Wrap up your day with a satisfying dinner.',
-            coords: citySpots[dayAttractions[dayAttractions.length - 1]]?.coords || [80.2707, 13.0827],
-            nearby_food: [],
-            nearby_accommodation: []
+            duration: '1.5 hr',
+            description: "End your day with a satisfying dinner at a local favourite.",
+            coords: [lastPOI?.lng || 80.2707, lastPOI?.lat || 13.0827],
+            nearby_food: [], nearby_accommodation: []
         });
 
         days.push({
-            label: `Day ${i + 1}`,
-            date: new Date(start.getTime() + i * 24 * 60 * 60 * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+            label: `Day ${dayNumber}`,
+            date: new Date(start.getTime() + i * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
             activities: dayActivities
         });
     }
 
+    const firstPOI = filteredPOIs[0];
+    const center = firstPOI
+        ? [firstPOI.lng, firstPOI.lat]
+        : (citySpots[Object.keys(citySpots)[0]]?.coords || [80.2707, 13.0827]);
+
     return {
         cityName: cityDisplayName,
         days,
-        center: citySpots[allAttractions[0]]?.coords || [80.2707, 13.0827],
+        center,
         aiComment: ai_comment
     };
 }
