@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import IntroSequence from '../components/IntroSequence';
 import MapboxBackground from '../components/MapboxBackground';
 import TravelLoader from '../components/TravelLoader';
+import TripWizard from '../components/TripWizard';
 import TripSearchBar, { TripSearchData } from '../components/TripSearchBar';
 import { api } from '../services/api';
 
@@ -178,9 +179,8 @@ export default function LandingPage() {
                     </h1>
 
                     <p className="hero-sub">
-                        Pick your city, dates &amp; vibe. TRAVAULT builds a smart itinerary that
-                        automatically adapts to weather, crowds &amp; delays — keeping you on
-                        track without manual replanning.
+                        Pick your cities, dates &amp; style — TRAVAULT builds a smart itinerary
+                        that adapts to weather, crowds &amp; delays in real-time.
                     </p>
 
                     {/* ── Premium Trip Search Bar ───────────────────────────────────── */}

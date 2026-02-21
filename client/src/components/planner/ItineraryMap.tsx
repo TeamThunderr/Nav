@@ -34,6 +34,7 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
     const popupRef = useRef<mapboxgl.Popup | null>(null);
 
     const isExplore = mode === 'explore';
+    const [popupIndex, setPopupIndex] = useState<number>(1);
 
     // Initial Map Setup
     useEffect(() => {
@@ -132,8 +133,10 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
         const map = mapRef.current;
         if (!map) return;
 
-        markersRef.current.forEach(m => m.remove());
-        markersRef.current = [];
+        const drawMarkers = () => {
+            // Remove old markers
+            markersRef.current.forEach(m => m.remove());
+            markersRef.current = [];
 
         activities.forEach((act, idx) => {
             const color = CAT_COLOR[act.category] ?? '#00c9ff';
@@ -226,14 +229,40 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
             }
         };
 
-        if (map.isStyleLoaded()) drawRoute();
-        else map.once('load', drawRoute);
+        if (map.isStyleLoaded()) {
+            sourceAddedRef.current = true;
+            drawMarkers();
+        } else {
+            map.once('load', () => {
+                sourceAddedRef.current = true;
+                drawMarkers();
+            });
+        }
+    }, [activities]);
 
-    }, [activities, hoveredId, isExplore]);
+    // ── 2. Update Hover Classes without recreating markers ──────────────
+    useEffect(() => {
+        markersRef.current.forEach(marker => {
+            const el = marker.getElement();
+            const id = Number(el.dataset.id);
+            if (id === hoveredId) {
+                el.classList.add('travault-map-pin--hovered');
+            } else {
+                el.classList.remove('travault-map-pin--hovered');
+            }
+        });
+    }, [hoveredId]);
 
     return (
         <div style={{ position: 'relative', width: '100%', height: '100%' }}>
             <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+            {popupActivity && (
+                <PlacePopup
+                    activity={popupActivity}
+                    index={popupIndex}
+                    onClose={() => setPopupActivity(null)}
+                />
+            )}
         </div>
     );
 }

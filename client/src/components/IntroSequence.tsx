@@ -23,14 +23,6 @@ const TOURIST_SPOTS = [
         rotation: '71.7%'
     },
     {
-        name: 'Doddabetta Peak',
-        country: 'Ooty, India',
-        top: '43.2%',
-        left: '50%',
-        img: 'https://images.unsplash.com/photo-1542401886-65d6c61db217?q=80&w=800&auto=format&fit=crop',
-        rotation: '71.2%'
-    },
-    {
         name: 'Eiffel Tower',
         country: 'France',
         top: '22.9%',
@@ -47,20 +39,21 @@ const TOURIST_SPOTS = [
         rotation: '87.3%'
     },
     {
-        name: 'Pyramids of Giza',
+        name: 'Great Wall',
+        country: 'China',
+        top: '27.9%',
+        left: '50%',
+        img: 'https://images.unsplash.com/photo-1508804185872-d7badad00f7d?q=80&w=800&auto=format&fit=crop',
+        rotation: '92.8%'
+    },
+    {
+        name: 'Pyramids',
         country: 'Egypt',
         top: '33.3%',
         left: '50%',
         img: 'https://images.unsplash.com/photo-1503177119275-0aa32b3a9368?q=80&w=800&auto=format&fit=crop',
         rotation: '45.6%'
     },
-];
-
-const TRAVEL_TYPES: { value: UserProfile['travelType']; icon: string; label: string }[] = [
-    { value: 'solo', icon: '🧍', label: 'Solo' },
-    { value: 'couple', icon: '💑', label: 'Couple' },
-    { value: 'friends', icon: '👯', label: 'Friends' },
-    { value: 'group', icon: '👨‍👩‍👧', label: 'Family' },
 ];
 
 export default function IntroSequence({ onFinish }: Props) {
@@ -84,11 +77,11 @@ export default function IntroSequence({ onFinish }: Props) {
 
         if (phase === 'title') {
             const timer = setTimeout(() => {
-                onFinish({ fullName: '', preference: 'balanced', travelType: 'solo' });
+                onFinish({ fullName: 'Traveller', preference: 'balanced', travelType: 'solo' });
             }, 3000);
             return () => clearTimeout(timer);
         }
-    }, [phase]);
+    }, [phase, onFinish]);
 
     return (
         <div className={`intro-overlay phase-${phase}`} style={{
@@ -121,7 +114,7 @@ export default function IntroSequence({ onFinish }: Props) {
                                         loading="eager"
                                         onLoad={(e) => (e.currentTarget.style.opacity = '1')}
                                         onError={(e) => {
-                                            e.currentTarget.src = 'https://images.unsplash.com/photo-1548013146-72479768bbaa?q=80&w=600&auto=format&fit=crop';
+                                            e.currentTarget.src = `https://images.unsplash.com/photo-1548013146-72479768bbaa?q=80&w=600&auto=format&fit=crop`;
                                         }}
                                         style={{ opacity: 0, transition: 'opacity 0.4s' }}
                                     />
@@ -146,8 +139,6 @@ export default function IntroSequence({ onFinish }: Props) {
                 </h1>
                 <p className="travault-cinematic-sub">AI-Powered Travel Intelligence</p>
             </div>
-
-
         </div>
     );
 }

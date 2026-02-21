@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import type { Activity } from '../../data/mockItinerary';
+import PlacePopup from '../planner/PlacePopup';
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
 
@@ -25,6 +26,9 @@ export default function SimulationMap({ activities, center, activeIdx, rainMode,
     const mapRef = useRef<mapboxgl.Map | null>(null);
     const markersRef = useRef<mapboxgl.Marker[]>([]);
     const sourceAddedRef = useRef(false);
+
+    const [popupActivity, setPopupActivity] = useState<Activity | null>(null);
+    const [popupIndex, setPopupIndex] = useState<number>(1);
 
     // Init map once
     useEffect(() => {
@@ -60,21 +64,30 @@ export default function SimulationMap({ activities, center, activeIdx, rainMode,
                 const active = idx === activeIdx;
                 const disrupted = rainMode && disruptedIds.has(act.id);
                 const baseColor = CAT_COLOR[act.category] ?? '#22D3EE';
-                const color = disrupted ? '#F87171' : done ? 'rgba(255,255,255,0.25)' : baseColor;
+
+                // Color logic
+                const markerColor = disrupted ? '#F87171' : baseColor;
 
                 const el = document.createElement('div');
-                el.className = 'sim-pin' + (active ? ' sim-pin--active' : '') + (disrupted ? ' sim-pin--disrupted' : '');
-                el.style.cssText = `
-          width:32px;height:32px;border-radius:50%;
-          background:${color};
-          border:2px solid ${done ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.4)'};
-          display:flex;align-items:center;justify-content:center;
-          font-size:13px;font-weight:700;color:#fff;
-          cursor:pointer;
-          box-shadow:${active ? `0 0 16px 6px ${color}55` : disrupted ? '0 0 12px 4px #F8717155' : '0 2px 8px rgba(0,0,0,0.5)'};
-          transition:all 0.4s ease;
-        `;
-                el.textContent = String(idx + 1);
+                el.className = 'travault-map-pin';
+                if (active) el.classList.add('travault-map-pin--hovered');
+
+                el.style.setProperty('--pin-color', markerColor);
+                if (done) el.style.opacity = '0.35';
+                if (disrupted) el.style.zIndex = '10';
+
+                const inner = document.createElement('div');
+                inner.className = 'travault-map-pin-inner';
+
+                // Show caution icon if disrupted, otherwise number
+                if (disrupted) {
+                    inner.innerHTML = '⚠';
+                    inner.style.fontSize = '16px';
+                } else {
+                    inner.textContent = String(idx + 1);
+                }
+
+                el.appendChild(inner);
 
                 const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
                     .setLngLat(act.coords)
@@ -82,26 +95,8 @@ export default function SimulationMap({ activities, center, activeIdx, rainMode,
 
                 // Popup on click
                 el.addEventListener('click', () => {
-                    new mapboxgl.Popup({ offset: 18, className: 'travault-popup', closeButton: true, closeOnClick: true, maxWidth: '260px' })
-                        .setLngLat(act.coords)
-                        .setHTML(`
-              <div class="mp-popup">
-                <div class="mp-popup-img-wrap">
-                  <img class="mp-popup-img" src="https://picsum.photos/seed/${encodeURIComponent(act.name)}/400/200" onerror="this.style.display='none'" />
-                  <div class="mp-popup-num" style="background:${color}">${idx + 1}</div>
-                </div>
-                <div class="mp-popup-body">
-                  <div class="mp-popup-meta">
-                    <span class="mp-popup-time">${act.time}</span>
-                    ${disrupted ? '<span class="mp-popup-dur" style="color:#F87171">⚠ Disrupted</span>' : ''}
-                  </div>
-                  <h3 class="mp-popup-name">${act.name}</h3>
-                  <p class="mp-popup-desc">${act.description}</p>
-                  <div class="mp-popup-bar" style="background:${color}"></div>
-                </div>
-              </div>
-            `)
-                        .addTo(map);
+                    setPopupActivity(act);
+                    setPopupIndex(idx + 1);
                 });
 
                 markersRef.current.push(marker);
@@ -153,6 +148,13 @@ export default function SimulationMap({ activities, center, activeIdx, rainMode,
     return (
         <div className="sim-map-wrap">
             <div ref={containerRef} className="sim-map" />
+            {popupActivity && (
+                <PlacePopup
+                    activity={popupActivity}
+                    index={popupIndex}
+                    onClose={() => setPopupActivity(null)}
+                />
+            )}
         </div>
     );
 }

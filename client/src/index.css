@@ -1133,10 +1133,595 @@ h3 {
   opacity: 0.65;
 }
 
+
+/* =================================================================
+   MAP PINS — Numbered interactive markers
+   ================================================================= */
+
+
+/* =================================================================
+   MAP PINS — Glowing orb markers
+   ================================================================= */
+
+/* Positioning root */
+.travault-map-pin {
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  z-index: 1;
+  /* Ensure it doesn't have any default background */
+  background: transparent !important;
+}
+
+/* The visual glowing orb */
+.travault-map-pin-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50% !important;
+  /* Force circularity */
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  background-color: var(--pin-color, #00c9ff);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  /* Persistent glow effect */
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.4),
+    0 0 12px var(--pin-color, #00c9ff)88;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  user-select: none;
+}
+
+.travault-map-pin--hovered {
+  z-index: 100 !important;
+}
+
+.travault-map-pin--hovered .travault-map-pin-inner {
+  transform: scale(1.25);
+  border-color: rgba(255, 255, 255, 1);
+  background-color: var(--pin-color, #00c9ff);
+  /* Enhanced glow on hover */
+  box-shadow:
+    0 8px 25px rgba(0, 0, 0, 0.5),
+    0 0 25px var(--pin-color, #00c9ff);
+}
+
+/* =================================================================
+   PLACE POPUP — clicking a map pin number opens this overlay
+   ================================================================= */
+
+.popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+  animation: ppFadeIn 0.2s ease;
+}
+
+@keyframes ppFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.place-popup {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  background: rgba(12, 17, 28, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 18px;
+  overflow: hidden;
+  z-index: 1200;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(0, 201, 255, 0.06) inset;
+  animation: ppSlideUp 0.3s cubic-bezier(0.34, 1.2, 0.64, 1);
+}
+
+@keyframes ppSlideUp {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(24px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+/* Image banner */
+.popup-img-wrap {
+  position: relative;
+  height: 190px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0d1420, #1a243a);
+}
+
+.popup-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.4s ease;
+}
+
+.place-popup:hover .popup-img {
+  transform: scale(1.04);
+}
+
+/* Number badge */
+.popup-num {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+/* Close button */
+.popup-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(10, 14, 22, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.popup-close:hover {
+  background: rgba(255, 80, 80, 0.5);
+}
+
+/* Body */
+.popup-body {
+  padding: 16px 18px 14px;
+}
+
+.popup-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.popup-time {
+  font-size: 12px;
+  font-weight: 600;
+  color: #22D3EE;
+  letter-spacing: 0.04em;
+}
+
+.popup-duration {
+  font-size: 11px;
+  color: rgba(200, 210, 230, 0.5);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.popup-cat {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-left: auto;
+}
+
+.popup-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: #e2e8f0;
+  margin: 4px 0 6px;
+  letter-spacing: -0.02em;
+}
+
+.popup-desc {
+  font-size: 13px;
+  color: rgba(200, 210, 230, 0.6);
+  line-height: 1.55;
+  margin-bottom: 12px;
+}
+
+.popup-bar {
+  height: 3px;
+  border-radius: 2px;
+  opacity: 0.7;
+}
+
+/* =================================================================
+   TRIP WIZARD — Multi-step Landing Page Experience
+   ================================================================= */
+
+.wizard-wrap {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 10;
+}
+
+/* Step Bar */
+.wizard-steps {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding: 0 10px;
+}
+
+.wizard-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  flex: 1;
+}
+
+.wizard-step-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.4);
+  transition: all 0.3s ease;
+  z-index: 2;
+}
+
+.wizard-step.active .wizard-step-dot {
+  background: #00c9ff;
+  border-color: #00c9ff;
+  color: #fff;
+  box-shadow: 0 0 15px rgba(0, 201, 255, 0.4);
+}
+
+.wizard-step.done .wizard-step-dot {
+  background: #34d399;
+  border-color: #34d399;
+  color: #fff;
+}
+
+.wizard-step-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.3);
+  transition: color 0.3s;
+}
+
+.wizard-step.active .wizard-step-label {
+  color: #00c9ff;
+}
+
+.wizard-step-line {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: 100%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+  z-index: 1;
+}
+
+.wizard-step.done .wizard-step-line {
+  background: rgba(52, 211, 153, 0.4);
+}
+
+/* Wizard Card */
+.wizard-card {
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  padding: 32px;
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.wizard-section {
+  flex: 1;
+  animation: wizardFadeIn 0.4s ease-out;
+}
+
+@keyframes wizardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wizard-heading {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.wizard-step-icon {
+  font-size: 32px;
+  background: rgba(255, 255, 255, 0.05);
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+}
+
+.wizard-heading h3 {
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+.wizard-heading p {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 14px;
+}
+
+/* Grid for cities/chips */
+.wizard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.wizard-grid--small {
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+}
+
+.wizard-chip {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+}
+
+.wizard-chip--sm {
+  padding: 8px 12px;
+}
+
+.wizard-chip--budget {
+  flex: 1;
+  padding: 14px;
+}
+
+.wizard-chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.wizard-chip--active {
+  background: rgba(0, 201, 255, 0.1) !important;
+  border-color: #00c9ff !important;
+  box-shadow: 0 0 15px rgba(0, 201, 255, 0.15);
+}
+
+.wc-emoji {
+  font-size: 18px;
+}
+
+.wc-label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.wc-sub {
+  font-size: 11px;
+  opacity: 0.5;
+  display: block;
+  margin-top: 2px;
+}
+
+/* Custom input fallback */
+.wizard-custom-input {
+  margin-top: 20px;
+}
+
+.wizard-custom-input input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 14px 20px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.wizard-custom-input input:focus {
+  border-color: rgba(0, 201, 255, 0.5);
+}
+
+/* Dates */
+.wizard-dates {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.wizard-date-group {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wizard-date-group label {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.wizard-date-input {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 10px;
+  border-radius: 8px;
+  color: #fff;
+  color-scheme: dark;
+  font-family: inherit;
+  outline: none;
+}
+
+.wizard-date-display {
+  font-size: 18px;
+  font-weight: 700;
+  color: #00c9ff;
+}
+
+.wizard-date-arrow {
+  font-size: 24px;
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.wizard-duration-pill {
+  margin-top: 20px;
+  background: rgba(52, 211, 153, 0.15);
+  color: #34d399;
+  padding: 8px 16px;
+  border-radius: 20px;
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Details sections */
+.wizard-sub-section {
+  margin-bottom: 24px;
+}
+
+.wizard-sub-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 12px;
+}
+
+.wizard-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Footer */
+.wizard-footer {
+  margin-top: auto;
+  padding-top: 32px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.wizard-back-btn {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 10px 20px;
+}
+
+.wizard-next-btn {
+  background: #00c9ff;
+  color: #fff;
+  border: none;
+  padding: 14px 28px;
+  border-radius: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wizard-next-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(0, 201, 255, 0.3);
+}
+
+.wizard-next-btn--disabled {
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.2);
+  cursor: not-allowed;
+}
+
+.wizard-summary-pill {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 6px 12px;
+  border-radius: 6px;
+}
+
 /* =================================================================
    SCREEN 3 — LIVE TRIP VIEW / SIMULATION PAGE
    Palette: Deep Sea #0A0F14 · Electric Cyan #22D3EE
    ================================================================= */
+
 
 /* ── Root layout ─────────────────────────────────────────────── */
 .sim-root {
@@ -1341,6 +1926,20 @@ h3 {
 /* Recovery animation — faster breathing */
 .rg-wrap--recovering .rg-pulse-ring {
   animation: rgRecover 0.7s ease-in-out infinite;
+}
+
+.rg-subtitle {
+  margin-top: -14px;
+  /* Perfectly spaced below the glowing ring */
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(200, 220, 240, 0.6);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  font-family: 'Inter', sans-serif;
+  position: relative;
+  z-index: 5;
 }
 
 @keyframes rgRecover {
