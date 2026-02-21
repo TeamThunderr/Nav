@@ -1231,13 +1231,34 @@ h3 {
 
 /* ── Sidebar ─────────────────────────────────────────────────── */
 .sim-sidebar {
-  width: 300px;
+  width: 270px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   background: rgba(10, 15, 20, 0.95);
   border-right: 1px solid rgba(34, 211, 238, 0.08);
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* ── Right panel: Disruption Controls ───────────────────────── */
+.sim-right-panel {
+  width: 240px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 15, 20, 0.95);
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px;
+}
+
+.sim-right-panel .dp-panel {
+  margin-top: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
 }
 
 /* Gauge card */
@@ -4376,4 +4397,102 @@ h3 {
   border: 1px solid rgba(167, 139, 250, 0.25);
   border-radius: 20px;
   padding: 2px 8px;
+}
+
+/* ── AIProposalModal: Edit Myself mode (apm-manual-*) ──────────────── */
+.apm-card--wide {
+  width: 520px;
+  max-width: calc(100vw - 40px);
+}
+
+.apm-manual-section {
+  padding: 0 20px 10px;
+}
+
+.apm-manual-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin: 0 0 6px;
+}
+
+.apm-manual-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  transition: background 0.12s;
+}
+
+.apm-manual-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.apm-manual-row--locked {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.apm-manual-time {
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+  width: 42px;
+}
+
+.apm-manual-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+
+.apm-manual-arrows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.apm-arrow-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  color: #94a3b8;
+  font-size: 11px;
+  width: 22px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.12s;
+  padding: 0;
+}
+
+.apm-arrow-btn:hover:not(:disabled) {
+  background: rgba(167, 139, 250, 0.2);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: #a78bfa;
+}
+
+.apm-arrow-btn:disabled {
+  opacity: 0.2;
+  cursor: not-allowed;
+}
+
+/* Edit Myself button in the proposal action row */
+.apm-btn--edit {
+  background: rgba(167, 139, 250, 0.1);
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  color: #a78bfa;
+}
+
+.apm-btn--edit:hover {
+  background: rgba(167, 139, 250, 0.2);
 }

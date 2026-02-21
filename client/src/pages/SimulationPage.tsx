@@ -23,22 +23,33 @@ function buildProposal(
     activities: Activity[],
     versions: ItineraryVersion[],
     cityName: string,
+    activeActIdx: number,          // ← activities[0..activeActIdx-1] are DONE
 ): AIProposal {
     const nextVersion = versions.length + 2; // v1 = original baseline
+
+    // Split into locked (done/active) and eligible (upcoming only)
+    // Everything up to AND including the active activity is locked.
+    const doneIds = activities.slice(0, activeActIdx).map(a => a.id);   // fully done
+    const pending = activities.slice(activeActIdx);                       // eligible for reorder/swap
+    const pendingIds = pending.map(a => a.id);
+
+    // Helper: build a full newOrder keeping done activities pinned at front
+    const makeOrder = (reorderedPending: Activity[]) =>
+        [...doneIds, ...reorderedPending.map(a => a.id)];
 
     switch (event.type) {
 
         case 'late_start': {
             const p = event.payload as LateStartPayload;
-            const afterIdx = 0; // skip/shorten first activity
-            const newOrder = activities.map(a => a.id); // order preserved but times shift
+            // Order unchanged — just compress pending buffers
+            const newOrder = [...doneIds, ...pendingIds];
             return {
                 id: event.id,
                 sourceEventId: event.id,
                 type: 'late_start',
                 title: 'Late Start Recovery',
-                reason: `You started ${p.delayMins} min late. I've compressed the morning buffer to keep all activities while absorbing the delay.`,
-                explanation: `Your day was planned to start at ${p.plannedStart}. The actual start at ${p.actualStart} introduces a ${p.delayMins}-minute drift. To recover without dropping any activity, I suggest trimming free travel time between the first two stops. The total day remains intact — just slightly tighter in the morning.`,
+                reason: `You started ${p.delayMins} min late. I've compressed the buffer between upcoming stops to absorb the delay without dropping anything.`,
+                explanation: `Your day was planned to start at ${p.plannedStart}. The actual start at ${p.actualStart} introduces a ${p.delayMins}-minute drift. Completed activities are untouched. To recover, I suggest trimming free travel time between the next ${pending.length} stops. The total day remains intact — just slightly tighter ahead.`,
                 impact: {
                     resilienceDelta: p.delayMins <= 30 ? 8 : 5,
                     delayMinutes: Math.max(0, p.delayMins - 15),
@@ -52,15 +63,16 @@ function buildProposal(
 
         case 'transit_delay': {
             const p = event.payload as TransitDelayPayload;
-            const affectedIdx = activities.findIndex(a => a.id === p.affectedFromId);
-            const newOrder = activities.map(a => a.id);
+            const affectedIdx = pending.findIndex(a => a.id === p.affectedFromId);
+            const affectedName = pending[affectedIdx]?.name ?? 'your next stop';
+            const newOrder = [...doneIds, ...pendingIds];
             return {
                 id: event.id,
                 sourceEventId: event.id,
                 type: 'transit_delay',
                 title: 'Transit Delay Absorbed',
-                reason: `Transit to your next stop is running ${p.etaDriftMins} min late. I've shifted downstream activities to absorb the drift without dropping anything.`,
-                explanation: `Live transit data shows a ${p.etaDriftMins}-minute ETA delay to "${activities[affectedIdx]?.name ?? 'your next stop'}". Rather than rush or overlap with the following activity, I suggest adding a short flexibility buffer and compressing the last activity of the day by ${Math.round(p.etaDriftMins * 0.6)} min. All key experiences are preserved.`,
+                reason: `Transit to ${affectedName} is running ${p.etaDriftMins} min late. I've shifted upcoming activities to absorb the drift.`,
+                explanation: `Live transit shows a ${p.etaDriftMins}-minute ETA delay to "${affectedName}". Completed activities are locked. I suggest compressing the buffer between the remaining ${pending.length} stops by ~${Math.round(p.etaDriftMins * 0.6)} min total. All upcoming experiences are preserved.`,
                 impact: {
                     resilienceDelta: 6,
                     delayMinutes: p.etaDriftMins,
@@ -74,22 +86,37 @@ function buildProposal(
 
         case 'crowd_report': {
             const p = event.payload as CrowdReportPayload;
-            const targetActivity = activities.find(a => a.id === p.activityId);
+            // Only consider pending activities — completed ones are off-limits
+            const targetActivity = pending.find(a => a.id === p.activityId);
             const alternatives = ALTERNATIVE_PLACES[cityName] ?? [];
-            // Find an alternative not already in the current plan
-            const currentNames = new Set(activities.map(a => a.name));
-            const alt = alternatives.find(a => !currentNames.has(a.name) && a.category === targetActivity?.category)
-                ?? alternatives.find(a => !currentNames.has(a.name));
 
-            if (!alt || !targetActivity) {
-                // Fallback: reorder to push crowded activity later
-                const without = activities.filter(a => a.id !== p.activityId);
-                const newOrder = [...without.map(a => a.id), p.activityId];
+            // Exclude names already in the FULL plan (done + pending)
+            const allNames = new Set(activities.map(a => a.name));
+            const alt = alternatives.find(a => !allNames.has(a.name) && a.category === targetActivity?.category)
+                ?? alternatives.find(a => !allNames.has(a.name));
+
+            if (!targetActivity) {
+                // Tried to report a completed activity — can't help, it's done
+                const newOrder = [...doneIds, ...pendingIds];
+                return {
+                    id: event.id, sourceEventId: event.id, type: 'crowd_report',
+                    title: 'Activity Already Completed',
+                    reason: `That activity has already been visited. No changes needed — only upcoming stops can be adjusted.`,
+                    explanation: `Completed activities are locked and cannot be re-scheduled. If another upcoming spot becomes crowded, report that one and I'll find alternatives.`,
+                    impact: { resilienceDelta: 0, delayMinutes: 0, activitiesPreserved: activities.length },
+                    action: 'reorder', newOrder, willCreateVersion: nextVersion,
+                };
+            }
+
+            if (!alt) {
+                // Fallback: push the crowded pending activity to later within pending
+                const without = pending.filter(a => a.id !== p.activityId);
+                const newOrder = makeOrder([...without, targetActivity]);
                 return {
                     id: event.id, sourceEventId: event.id, type: 'crowd_report',
                     title: 'Crowd Avoided — Later Visit',
-                    reason: `${targetActivity?.name} is very crowded now. I've moved your visit to later in the day when foot traffic typically drops by 40%.`,
-                    explanation: `Peak crowd hours at popular attractions in ${cityName} are usually 11am–2pm. By pushing this visit to late afternoon, you get the same experience with significantly fewer people and no queuing. No activities are dropped.`,
+                    reason: `${targetActivity.name} is very crowded now. I've moved your visit to later in the day when foot traffic typically drops by 40%.`,
+                    explanation: `Peak crowd hours are usually 11am–2pm. By pushing this visit later among your remaining ${pending.length} stops, you get the same experience with fewer people. Completed stops are untouched.`,
                     impact: { resilienceDelta: 7, delayMinutes: 0, activitiesPreserved: activities.length },
                     action: 'reorder', newOrder, willCreateVersion: nextVersion,
                 };
@@ -98,8 +125,8 @@ function buildProposal(
             return {
                 id: event.id, sourceEventId: event.id, type: 'crowd_report',
                 title: 'Crowd Detected — Alternative Found',
-                reason: `${targetActivity.name} has high crowds right now. I found a nearby alternative — ${alt.name} — with similar value and lower footfall.`,
-                explanation: `User-reported crowd signals are trusted over API data. ${alt.name} is ${alt.description.toLowerCase()} It's within the same area of the city, saving transit time and energy. Trade-off: slightly different experience category, but crowd-free.`,
+                reason: `${targetActivity.name} has high crowds right now. Nearby alternative: ${alt.name} — lower footfall, similar experience.`,
+                explanation: `User-reported crowd signal trusted. ${alt.name}: ${alt.description.toLowerCase()} It's in the same area, saving transit time. Completed activities unchanged. Only your upcoming plan adjusts.`,
                 impact: { resilienceDelta: 9, delayMinutes: 15, activitiesPreserved: activities.length },
                 action: 'swap',
                 swapTargetId: p.activityId,
@@ -109,23 +136,38 @@ function buildProposal(
         }
 
         case 'weather': {
-            const outdoorIds = activities.filter((_, i) => DAY2_DISRUPTED_IDXS.has(i)).map(a => a.id);
+            // Only reorder within pending; done activities stay pinned
+            const outdoorPending = pending.filter((_, i) => DAY2_DISRUPTED_IDXS.has(activeActIdx + i));
+            const outdoorPendingIds = new Set(outdoorPending.map(a => a.id));
             const indoorFirst = [
-                ...activities.filter(a => !outdoorIds.includes(a.id)),
-                ...activities.filter(a => outdoorIds.includes(a.id)),
-            ].map(a => a.id);
+                ...pending.filter(a => !outdoorPendingIds.has(a.id)),
+                ...pending.filter(a => outdoorPendingIds.has(a.id)),
+            ];
+            const indoorFirstOrder = makeOrder(indoorFirst);
             return {
                 id: event.id, sourceEventId: event.id, type: 'weather',
                 title: 'Rain Recovery — Indoor First',
-                reason: `Heavy rain is expected until 3 PM. I've moved outdoor activities to the afternoon when conditions improve.`,
-                explanation: `The original plan has outdoor visits in the morning. With rain continuing until ~3 PM, those activities become uncomfortable and less enjoyable. Reordering puts indoor stops first, then outdoor visits in the afternoon when the rain clears. All activities are preserved — just delivered in a better order.`,
+                reason: `Heavy rain until 3 PM. I've reordered your upcoming ${pending.length} activities — indoor stops first, outdoor later.`,
+                explanation: `Completed activities are locked. Among your remaining ${pending.length} stops, I've reordered so outdoor visits are pushed to the afternoon when the rain clears. All upcoming experiences preserved — just in a better order.`,
                 impact: { resilienceDelta: 14, delayMinutes: 45, activitiesPreserved: activities.length },
-                action: 'reorder', newOrder: indoorFirst,
+                action: 'reorder', newOrder: indoorFirstOrder,
                 willCreateVersion: nextVersion,
             };
         }
     }
+    // manual_edit is user-authored — it never reaches buildProposal
+    // This return satisfies TypeScript's exhaustiveness check
+    return {
+        id: event.id, sourceEventId: event.id, type: 'manual_edit' as const,
+        title: 'Manual Edit', reason: 'User authored', explanation: '',
+        impact: { resilienceDelta: 0, delayMinutes: 0, activitiesPreserved: activities.length },
+        action: 'reorder' as const,
+        newOrder: activities.map(a => a.id),
+        willCreateVersion: nextVersion,
+    };
 }
+
+
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function SimulationPage() {
@@ -191,10 +233,10 @@ export default function SimulationPage() {
             setCrowdReportedIds(prev => new Set([...prev, p.activityId]));
         }
 
-        const generatedProposal = buildProposal(event, currentActivities, versions, cityName);
+        const generatedProposal = buildProposal(event, currentActivities, versions, cityName, activeActIdx);
         // Show proposal after 1.5s (UX beat — feels like AI is "thinking")
         setTimeout(() => setProposal(generatedProposal), 1500);
-    }, [currentActivities, versions, cityName]);
+    }, [currentActivities, versions, cityName, activeActIdx]);
 
     const handleRainToggle = useCallback((val: boolean) => {
         setRainMode(val);
@@ -252,6 +294,30 @@ export default function SimulationPage() {
         setProposal(null);
         // Score stays at disrupted level — user chose to keep disruption
     }, []);
+
+    // ── Human-in-the-loop: Manual Edit ───────────────────────────────────────
+    const handleManualEdit = useCallback((orderedIds: number[]) => {
+        setProposal(null);
+
+        const ordered = orderedIds
+            .map(id => currentActivities.find(a => a.id === id))
+            .filter(Boolean) as Activity[];
+        setWorkingActivities(ordered);
+
+        // Stamp a manual_edit version
+        const newVersion: ItineraryVersion = {
+            version: versions.length + 2,
+            acceptedAt: new Date().toISOString(),
+            reason: 'Custom reorder by user',
+            resilienceScore: BASE_SCORE,
+            disruptionType: 'manual_edit',
+            snapshot: [...ordered],
+        };
+        setVersions(prev => [...prev, newVersion]);
+
+        // Animate score to base
+        animateScore(DISRUPTED_SCORE, BASE_SCORE);
+    }, [currentActivities, versions, animateScore]);
 
     // ── Load judge disruptions from sessionStorage ────────────────────────────
     useEffect(() => {
@@ -345,15 +411,6 @@ export default function SimulationPage() {
 
                     {/* Version History */}
                     <VersionHistory versions={versions} />
-
-                    {/* Disruption Controls */}
-                    <DisruptionPanel
-                        activities={currentActivities}
-                        rainMode={rainMode}
-                        hasActivePendingProposal={proposal !== null}
-                        onDisruption={dispatchDisruption}
-                        onRainToggle={handleRainToggle}
-                    />
                 </aside>
 
                 {/* ── Map ─────────────────────────────────────────────── */}
@@ -380,6 +437,18 @@ export default function SimulationPage() {
                         </div>
                     )}
                 </main>
+
+                {/* ── Right panel: Disruption Controls ──────────────── */}
+                <aside className="sim-right-panel">
+                    <DisruptionPanel
+                        activities={currentActivities}
+                        activeActIdx={activeActIdx}
+                        rainMode={rainMode}
+                        hasActivePendingProposal={proposal !== null}
+                        onDisruption={dispatchDisruption}
+                        onRainToggle={handleRainToggle}
+                    />
+                </aside>
             </div>
 
             {/* ── AI Proposal Modal (human-in-the-loop) ───────────────────── */}
@@ -387,8 +456,10 @@ export default function SimulationPage() {
                 <AIProposalModal
                     proposal={proposal}
                     currentActivities={currentActivities}
+                    activeActIdx={activeActIdx}
                     onAccept={handleAccept}
                     onReject={handleReject}
+                    onManualEdit={handleManualEdit}
                 />
             )}
         </div>

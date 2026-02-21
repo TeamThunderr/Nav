@@ -4,7 +4,7 @@
 import type { Activity } from './mockItinerary';
 
 // ── Disruption Event ─────────────────────────────────────────────────────────
-export type DisruptionType = 'late_start' | 'transit_delay' | 'crowd_report' | 'weather';
+export type DisruptionType = 'late_start' | 'transit_delay' | 'crowd_report' | 'weather' | 'manual_edit';
 
 export interface LateStartPayload { plannedStart: string; actualStart: string; delayMins: number; }
 export interface TransitDelayPayload { etaDriftMins: number; affectedFromId: number; }

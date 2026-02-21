@@ -5,8 +5,10 @@ import type { Activity } from '../../data/mockItinerary';
 interface Props {
     proposal: AIProposal;
     currentActivities: Activity[];
+    activeActIdx: number;                          // activities before this are done/locked
     onAccept: (proposal: AIProposal) => void;
     onReject: () => void;
+    onManualEdit: (orderedIds: number[]) => void;  // user defined order
 }
 
 const TYPE_COLOR: Record<string, string> = {
@@ -14,6 +16,7 @@ const TYPE_COLOR: Record<string, string> = {
     transit_delay: '#6c8fff',
     crowd_report: '#f87171',
     weather: '#22D3EE',
+    manual_edit: '#a78bfa',
 };
 
 const TYPE_EMOJI: Record<string, string> = {
@@ -21,26 +24,130 @@ const TYPE_EMOJI: Record<string, string> = {
     transit_delay: '🚌',
     crowd_report: '👥',
     weather: '🌧',
+    manual_edit: '✏️',
 };
 
-export default function AIProposalModal({ proposal, currentActivities, onAccept, onReject }: Props) {
+type ModalMode = 'proposal' | 'manual';
+
+export default function AIProposalModal({
+    proposal, currentActivities, activeActIdx, onAccept, onReject, onManualEdit,
+}: Props) {
     const [showWhy, setShowWhy] = useState(false);
+    const [mode, setMode] = useState<ModalMode>('proposal');
+
+    // Manual edit state — only pending activities are draggable
+    const lockedActivities = currentActivities.slice(0, activeActIdx);
+    const [pendingOrder, setPendingOrder] = useState<Activity[]>(
+        currentActivities.slice(activeActIdx)
+    );
 
     const color = TYPE_COLOR[proposal.type] ?? '#22D3EE';
     const emoji = TYPE_EMOJI[proposal.type] ?? '⚡';
 
-    // Build before/after lists
+    // Build before/after lists for the AI suggestion view
     const beforeList = currentActivities.slice(0, 4);
     const afterList = proposal.newOrder
         ? proposal.newOrder
             .map(id => currentActivities.find(a => a.id === id))
             .filter(Boolean) as Activity[]
         : proposal.swapAlternative
-            ? currentActivities.map(a => a.id === proposal.swapTargetId
-                ? { ...a, name: proposal.swapAlternative!.name, description: proposal.swapAlternative!.description }
-                : a)
+            ? currentActivities.map(a =>
+                a.id === proposal.swapTargetId
+                    ? { ...a, name: proposal.swapAlternative!.name, description: proposal.swapAlternative!.description }
+                    : a)
             : currentActivities;
 
+    // Move an item in pendingOrder up or down
+    const moveItem = (idx: number, dir: -1 | 1) => {
+        const next = [...pendingOrder];
+        const swap = idx + dir;
+        if (swap < 0 || swap >= next.length) return;
+        [next[idx], next[swap]] = [next[swap], next[idx]];
+        setPendingOrder(next);
+    };
+
+    const applyManualEdit = () => {
+        const fullOrder = [
+            ...lockedActivities.map(a => a.id),
+            ...pendingOrder.map(a => a.id),
+        ];
+        onManualEdit(fullOrder);
+    };
+
+    /* ── Manual Edit view ─────────────────────────────────────────── */
+    if (mode === 'manual') {
+        return (
+            <div className="apm-backdrop">
+                <div className="apm-card apm-card--wide">
+                    <div className="apm-top-bar" style={{ background: '#a78bfa' }} />
+
+                    <div className="apm-header">
+                        <div className="apm-icon-wrap" style={{ background: '#a78bfa22', border: '1px solid #a78bfa44' }}>
+                            <span style={{ fontSize: 20 }}>✏️</span>
+                        </div>
+                        <div>
+                            <h2 className="apm-title">Your Custom Plan</h2>
+                            <p className="apm-source">Drag-free reorder — use ↑ ↓ to rearrange upcoming stops</p>
+                        </div>
+                    </div>
+
+                    {/* Locked / done activities (read-only) */}
+                    {lockedActivities.length > 0 && (
+                        <div className="apm-manual-section">
+                            <p className="apm-manual-section-label">🔒 Completed — locked</p>
+                            {lockedActivities.map(a => (
+                                <div key={a.id} className="apm-manual-row apm-manual-row--locked">
+                                    <span className="apm-manual-time">{a.time}</span>
+                                    <span className="apm-manual-name">{a.name}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Pending activities — reorderable */}
+                    <div className="apm-manual-section">
+                        <p className="apm-manual-section-label">🔄 Upcoming — drag to reorder</p>
+                        {pendingOrder.map((a, idx) => (
+                            <div key={a.id} className="apm-manual-row">
+                                <span className="apm-manual-time">{a.time}</span>
+                                <span className="apm-manual-name">{a.name}</span>
+                                <div className="apm-manual-arrows">
+                                    <button
+                                        className="apm-arrow-btn"
+                                        disabled={idx === 0}
+                                        onClick={() => moveItem(idx, -1)}
+                                        title="Move up"
+                                    >↑</button>
+                                    <button
+                                        className="apm-arrow-btn"
+                                        disabled={idx === pendingOrder.length - 1}
+                                        onClick={() => moveItem(idx, 1)}
+                                        title="Move down"
+                                    >↓</button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <p className="apm-version-note">
+                        Applying creates <strong>Version {proposal.willCreateVersion}</strong> — your own plan
+                    </p>
+
+                    {/* Actions */}
+                    <div className="apm-actions">
+                        <button className="apm-btn apm-btn--reject" onClick={() => setMode('proposal')}>
+                            ← Back to AI Suggestion
+                        </button>
+                        <button className="apm-btn apm-btn--accept" style={{ background: 'linear-gradient(135deg,#a78bfa,#7c3aed)' }} onClick={applyManualEdit}>
+                            ✓ Apply My Plan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    /* ── Normal proposal view ─────────────────────────────────────── */
     return (
         <div className="apm-backdrop">
             <div className="apm-card">
@@ -105,7 +212,7 @@ export default function AIProposalModal({ proposal, currentActivities, onAccept,
                     <div className="apm-reorder-col">
                         <p className="apm-reorder-label">Current Plan</p>
                         <div className="apm-reorder-list apm-reorder-list--old">
-                            {beforeList.map((a, i) => (
+                            {beforeList.map((a) => (
                                 <span key={a.id} className={a.id === proposal.swapTargetId ? 'apm-reorder-disrupted' : ''}>
                                     {a.time} {a.name}
                                 </span>
@@ -116,7 +223,7 @@ export default function AIProposalModal({ proposal, currentActivities, onAccept,
                     <div className="apm-reorder-col">
                         <p className="apm-reorder-label">AI Optimised</p>
                         <div className="apm-reorder-list apm-reorder-list--new">
-                            {afterList.slice(0, 4).map((a, i) => (
+                            {afterList.slice(0, 4).map((a) => (
                                 <span key={a.id} className={a.id === proposal.swapTargetId ? 'apm-reorder-improved' : ''}>
                                     {a.time} {a.name}
                                 </span>
@@ -140,6 +247,9 @@ export default function AIProposalModal({ proposal, currentActivities, onAccept,
                     </button>
                     <button className="apm-btn apm-btn--why" onClick={() => setShowWhy(v => !v)}>
                         {showWhy ? 'Hide' : 'Ask Why'}
+                    </button>
+                    <button className="apm-btn apm-btn--edit" onClick={() => setMode('manual')}>
+                        ✏️ Edit Myself
                     </button>
                     <button className="apm-btn apm-btn--accept" onClick={() => onAccept(proposal)}>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">

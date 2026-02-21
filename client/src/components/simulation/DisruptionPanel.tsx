@@ -4,6 +4,7 @@ import type { DisruptionEvent } from '../../data/tripControl.types';
 
 interface Props {
     activities: Activity[];
+    activeActIdx: number;          // activities[0..activeActIdx-1] are done
     rainMode: boolean;
     hasActivePendingProposal: boolean;
     onDisruption: (event: DisruptionEvent) => void;
@@ -15,14 +16,17 @@ function nowISO() { return new Date().toISOString(); }
 
 export default function DisruptionPanel({
     activities,
+    activeActIdx,
     rainMode,
     hasActivePendingProposal,
     onDisruption,
     onRainToggle,
 }: Props) {
+    // Only upcoming (pending) activities can be crowd-reported
+    const pendingActivities = activities.slice(activeActIdx);
     const [lateStart, setLateStart] = useState('09:45');
     const [transitDrift, setTransitDrift] = useState(25);
-    const [crowdActId, setCrowdActId] = useState<number>(activities[0]?.id ?? 0);
+    const [crowdActId, setCrowdActId] = useState<number>(pendingActivities[0]?.id ?? 0);
     const [showLateForm, setShowLateForm] = useState(false);
     const [showTransitForm, setShowTransitForm] = useState(false);
     const [showCrowdForm, setShowCrowdForm] = useState(false);
@@ -146,11 +150,21 @@ export default function DisruptionPanel({
                             value={crowdActId}
                             onChange={e => setCrowdActId(Number(e.target.value))}
                         >
-                            {activities.map(a => (
+                            {pendingActivities.length === 0 && (
+                                <option disabled>All activities completed</option>
+                            )}
+                            {pendingActivities.map(a => (
                                 <option key={a.id} value={a.id}>{a.time} — {a.name}</option>
                             ))}
                         </select>
-                        <button className="dp-form-fire" onClick={fireCrowdReport}>Report &amp; Analyse</button>
+                        {pendingActivities.length === 0 && (
+                            <p className="dp-form-hint" style={{ color: '#f87171' }}>No upcoming activities to report.</p>
+                        )}
+                        <button
+                            className="dp-form-fire"
+                            onClick={fireCrowdReport}
+                            disabled={pendingActivities.length === 0}
+                        >Report &amp; Analyse</button>
                     </div>
                 )}
             </div>
