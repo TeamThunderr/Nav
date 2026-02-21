@@ -3,8 +3,8 @@ import { CATEGORY_ICONS } from './DayTabs';
 
 interface Props {
     activities: Activity[];
-    hoveredId: number | null;
-    onHover: (id: number | null) => void;
+    hoveredId: string | null;
+    onHover: (id: string | null) => void;
 }
 
 const CATEGORY_COLORS: Record<string, string> = {

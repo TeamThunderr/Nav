@@ -9,8 +9,8 @@
         "lint": "eslint . --ext .js"
     },
     "dependencies": {
-        "@google/generative-ai": "^0.24.1",
         "@supabase/supabase-js": "^2.39.0",
+        "axios": "^1.13.5",
         "cors": "^2.8.5",
         "dotenv": "^16.4.1",
         "express": "^4.18.2"

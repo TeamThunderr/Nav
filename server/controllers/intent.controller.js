@@ -6,7 +6,7 @@ const { parseIntent } = require('../agents/intentAgent');
  */
 async function parseIntentHandler(req, res) {
     try {
-        const { transcript } = req.body;
+        const { transcript, previousIntent } = req.body;
 
         if (!transcript || typeof transcript !== 'string') {
             return res.status(400).json({ error: 'transcript is required and must be a string' });
@@ -16,7 +16,7 @@ async function parseIntentHandler(req, res) {
             return res.status(400).json({ error: 'transcript exceeds maximum length of 500 characters' });
         }
 
-        const intent = await parseIntent(transcript);
+        const intent = await parseIntent(transcript, previousIntent);
 
         return res.json({
             transcript,

@@ -10,5 +10,7 @@ const { authMiddleware } = require('../middleware/auth.middleware');
 router.get('/:id', authMiddleware, itineraryController.getItinerary);
 router.post('/', authMiddleware, itineraryController.createItinerary);
 router.put('/:id', authMiddleware, itineraryController.updateItinerary);
+router.post('/generate-plan', itineraryController.generatePlanHandler);
+router.get('/city-data/:city', itineraryController.getCityDataHandler);
 
 module.exports = router;
