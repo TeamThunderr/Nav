@@ -1,0 +1,354 @@
+[
+  {
+    "city": "Chennai",
+    "weather_type": "coastal",
+    "avg_travel_speed_kmph": 22,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Avartana (ITC Grand Chola)", "type": "Modern South Indian", "rating": "4.9/5" },
+        { "name": "Dakshin", "type": "Traditional South Indian", "rating": "4.7/5" },
+        { "name": "The Flying Elephant", "type": "Multi-cuisine", "rating": "4.6/5" },
+        { "name": "Southern Spice (Taj Coromandel)", "type": "Fine Dining Heritage", "rating": "4.8/5" },
+        { "name": "Annalakshmi", "type": "Vegetarian Cultural Dining", "rating": "4.5/5" }
+      ],
+      "accommodation": [
+        { "name": "The Leela Palace Chennai", "class": "Luxury Coastal", "rating": "4.7/5" },
+        { "name": "ITC Grand Chola", "class": "Luxury Royal", "rating": "4.8/5" },
+        { "name": "Taj Coromandel", "class": "Classic Luxury", "rating": "4.6/5" },
+        { "name": "Park Hyatt Chennai", "class": "Boutique Luxury", "rating": "4.5/5" },
+        { "name": "Radisson Blu City Centre", "class": "Business Luxury", "rating": "4.3/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "Central Chennai", "lat": 13.06, "lng": 80.26, "radius_km": 5, "description": "Historic heart, high density of heritage and spiritual sites." },
+      { "name": "South Chennai", "lat": 13.00, "lng": 80.24, "radius_km": 6, "description": "Green zones, science centers, and upscale coastal areas." },
+      { "name": "ECR", "lat": 12.85, "lng": 80.24, "radius_km": 20, "description": "Leisure corridor, theme parks, and cultural villages." },
+      { "name": "North Chennai", "lat": 13.10, "lng": 80.28, "radius_km": 8, "description": "Trade hubs, fishing harbours, and colonial-era history." },
+      { "name": "West Chennai", "lat": 13.04, "lng": 80.15, "radius_km": 15, "description": "Transport hubs, major temples, and large-scale wildlife parks." }
+    ]
+  },
+  {
+    "city": "Madurai",
+    "weather_type": "tropical_dry",
+    "avg_travel_speed_kmph": 18,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Murugan Idli Shop", "type": "Casual South Indian", "rating": "4.4/5" },
+        { "name": "Kumar Mess", "type": "Authentic Madurai Non-Veg", "rating": "4.3/5" },
+        { "name": "Phil’s Bistro", "type": "Continental", "rating": "4.2/5" },
+        { "name": "Sree Sabareesh", "type": "Pure Vegetarian", "rating": "4.5/5" },
+        { "name": "The Banyan", "type": "Fine Dining", "rating": "4.1/5" }
+      ],
+      "accommodation": [
+        { "name": "Heritage Madurai", "class": "Boutique Heritage", "rating": "4.6/5" },
+        { "name": "The Gateway Hotel Pasumalai Hills", "class": "Luxury View", "rating": "4.5/5" },
+        { "name": "Poppys Hotel", "class": "Mid-range Modern", "rating": "4.2/5" },
+        { "name": "Courtyard by Marriott", "class": "Luxury Business", "rating": "4.5/5" },
+        { "name": "Hotel Sangam", "class": "Traditional Comfort", "rating": "4.1/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "Temple Core", "lat": 9.919, "lng": 78.119, "radius_km": 3, "description": "Dense heritage zone surrounding Meenakshi Temple." },
+      { "name": "Madurai North", "lat": 9.930, "lng": 78.138, "radius_km": 5, "description": "Museums, parks, and the Vaigai riverfront." },
+      { "name": "South Suburbs", "lat": 9.882, "lng": 78.072, "radius_km": 7, "description": "Suburban hill temples and eco-parks." },
+      { "name": "Alagar Hills", "lat": 10.074, "lng": 78.213, "radius_km": 12, "description": "Forest outskirts and hilltop religious sites." }
+    ]
+  },
+  {
+    "city": "Thanjavur",
+    "weather_type": "tropical_humid",
+    "avg_travel_speed_kmph": 28,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Svatma - Aaharam", "type": "Fine Heritage Dining", "rating": "4.8/5" },
+        { "name": "Adyar Ananda Bhavan", "type": "South Indian Veg", "rating": "4.2/5" },
+        { "name": "The Thanjavur Kitchen", "type": "Traditional Regional", "rating": "4.4/5" },
+        { "name": "Diana Restaurant", "type": "Multi-cuisine", "rating": "4.0/5" },
+        { "name": "Vasantha Bhavan", "type": "Casual South Indian", "rating": "4.1/5" }
+      ],
+      "accommodation": [
+        { "name": "Svatma - A Luxury Heritage Resort", "class": "Luxury Heritage", "rating": "4.7/5" },
+        { "name": "Sangam Hotel Thanjavur", "class": "Mid-range Luxury", "rating": "4.4/5" },
+        { "name": "Great Trails River View Resort", "class": "Riverside Resort", "rating": "4.5/5" },
+        { "name": "Hotel Gnanam", "class": "Central Business", "rating": "4.2/5" },
+        { "name": "Tanjore Hi", "class": "Boutique Heritage", "rating": "4.3/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "Royal City Core", "lat": 10.782, "lng": 79.131, "radius_km": 4, "description": "The UNESCO Big Temple and Maratha Palace zone." },
+      { "name": "Cauvery North", "lat": 10.825, "lng": 79.150, "radius_km": 10, "description": "Riverside heritage and spiritual shrines north of the city." },
+      { "name": "Kumbakonam Hub", "lat": 10.960, "lng": 79.380, "radius_km": 12, "description": "The 'Temple Town' cluster including Darasuram UNESCO site." },
+      { "name": "Delta Frontier", "lat": 10.450, "lng": 79.250, "radius_km": 30, "description": "Outlying coastal forts, dams, and nature sanctuaries." }
+    ]
+  },
+  {
+    "city": "Ooty",
+    "weather_type": "mountain_temperate",
+    "avg_travel_speed_kmph": 15,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Earl's Secret", "type": "Continental/Glass House", "rating": "4.6/5" },
+        { "name": "Shinkows", "type": "Chinese Heritage", "rating": "4.4/5" },
+        { "name": "Place to Bee", "type": "Italian Social Enterprise", "rating": "4.5/5" },
+        { "name": "King's Cliff", "type": "Heritage Fine Dining", "rating": "4.4/5" },
+        { "name": "Nahar's Sidewalk Café", "type": "Pizza/Vegetarian", "rating": "4.2/5" }
+      ],
+      "accommodation": [
+        { "name": "Savoy Ooty - IHCL SeleQtions", "class": "Luxury Colonial", "rating": "4.6/5" },
+        { "name": "WelcomHeritage Fernhills Royal Palace", "class": "Palatial Heritage", "rating": "4.7/5" },
+        { "name": "Sterling Ooty Elk Hill", "class": "Resort View", "rating": "4.4/5" },
+        { "name": "Sinclairs Retreat Ooty", "class": "Luxury Peak-top", "rating": "4.3/5" },
+        { "name": "Gem Park Ooty", "class": "Modern Luxury", "rating": "4.2/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "Town Center", "lat": 11.410, "lng": 76.700, "radius_km": 4, "description": "The main commercial hub, gardens, and heritage buildings." },
+      { "name": "Doddabetta Area", "lat": 11.401, "lng": 76.736, "radius_km": 6, "description": "High-altitude peaks and tea factory clusters." },
+      { "name": "Pykara Zone", "lat": 11.480, "lng": 76.600, "radius_km": 15, "description": "Scenic lakes, waterfalls, and film shooting locations." },
+      { "name": "Coonoor Sub-Hub", "lat": 11.350, "lng": 76.790, "radius_km": 10, "description": "Lush gardens and tea estates at a slightly lower altitude." }
+    ]
+  },
+  {
+    "city": "Kodaikanal",
+    "weather_type": "mountain_misty",
+    "avg_travel_speed_kmph": 12,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Tava", "type": "North Indian Comfort", "rating": "4.3/5" },
+        { "name": "Altaf’s Cafe", "type": "Middle Eastern/Cafe", "rating": "4.5/5" },
+        { "name": "Cloud Street", "type": "Artisan Pizza", "rating": "4.4/5" },
+        { "name": "Muncheez", "type": "Continental Casual", "rating": "4.1/5" },
+        { "name": "Pastry Corner", "type": "Desserts & Snacks", "rating": "4.6/5" }
+      ],
+      "accommodation": [
+        { "name": "The Tamara Kodai", "class": "Ultra-Luxury Wellness", "rating": "4.8/5" },
+        { "name": "The Carlton", "class": "Lakeside Luxury", "rating": "4.6/5" },
+        { "name": "Sterling Kodai Lake", "class": "Upscale Lakeside", "rating": "4.4/5" },
+        { "name": "Villa Retreat", "class": "Boutique Heritage", "rating": "4.5/5" },
+        { "name": "Kodai Resort Hotel", "class": "Mid-range Garden", "rating": "4.2/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "Lake Central", "lat": 10.232, "lng": 77.494, "radius_km": 3, "description": "The heart of the town surrounding the star-shaped lake." },
+      { "name": "Coaker’s Rim", "lat": 10.230, "lng": 77.500, "radius_km": 2, "description": "Cliff-side walks and colonial-era landmarks." },
+      { "name": "Pillar Rock Zone", "lat": 10.205, "lng": 77.465, "radius_km": 5, "description": "Dramatic rock formations and pine forest corridors." },
+      { "name": "Forest Reserve", "lat": 10.180, "lng": 77.380, "radius_km": 15, "description": "Silent Valley and Berijam Lake (Permit Required)." }
+    ]
+  },
+  {
+    "city": "Kanchipuram",
+    "weather_type": "dry_tropical",
+    "avg_travel_speed_kmph": 16,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Saravana Bhavan", "type": "South Indian Veg", "rating": "4.1/5" },
+        { "name": "Hotel Kanwa Residency Restaurant", "type": "Traditional South", "rating": "4.0/5" },
+        { "name": "Dosa House", "type": "Casual Quick Service", "rating": "3.9/5" },
+        { "name": "Dakshin (Regency by GRT)", "type": "Fine Dining South", "rating": "4.3/5" },
+        { "name": "Vasanth Bhavan", "type": "Vegetarian Traditional", "rating": "4.0/5" }
+      ],
+      "accommodation": [
+        { "name": "Regency Kanchipuram by GRT Hotels", "class": "Business Luxury", "rating": "4.4/5" },
+        { "name": "MM Hotels", "class": "Mid-range Budget", "rating": "4.0/5" },
+        { "name": "The Paradise Kingdom", "class": "Resort Styled", "rating": "4.1/5" },
+        { "name": "Hotel Baboo Soorya", "class": "Central Comfort", "rating": "3.8/5" },
+        { "name": "S.S.K. Residency", "class": "Boutique Budget", "rating": "3.9/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "Shaiva Temple Core", "lat": 12.847, "lng": 79.700, "radius_km": 2, "description": "Dense concentration of Shiva temples and ancient Gopurams." },
+      { "name": "Vaishnava Quarter", "lat": 12.819, "lng": 79.715, "radius_km": 3, "description": "Area surrounding the massive Varadharaja Perumal complex." },
+      { "name": "Silk Weaving Belt", "lat": 12.835, "lng": 79.695, "radius_km": 4, "description": "Workshop-heavy zone with loom visits and silk outlets." }
+    ]
+  },
+  {
+    "city": "Coimbatore",
+    "weather_type": "semi_arid_tropical",
+    "avg_travel_speed_kmph": 24,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Sree Annapoorna", "type": "Legendary South Indian", "rating": "4.8/5" },
+        { "name": "Hari Bhavanam", "type": "Kongu Non-Veg Specialty", "rating": "4.6/5" },
+        { "name": "The French Door Cafe", "type": "Continental/European", "rating": "4.5/5" },
+        { "name": "On The Rocks", "type": "Fine Dining Multi", "rating": "4.4/5" },
+        { "name": "Junior Kuppanna", "type": "Traditional Non-Veg", "rating": "4.3/5" }
+      ],
+      "accommodation": [
+        { "name": "Le Meridien Coimbatore", "class": "Luxury Business", "rating": "4.5/5" },
+        { "name": "Welcomhotel by ITC, Race Course", "class": "Luxury Lifestyle", "rating": "4.6/5" },
+        { "name": "Radisson Blu Coimbatore", "class": "Premium Business", "rating": "4.4/5" },
+        { "name": "Vivanta Coimbatore", "class": "Classic Luxury", "rating": "4.5/5" },
+        { "name": "The Residency Towers", "class": "Modern Luxury", "rating": "4.5/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "City Commercial Core", "lat": 10.996, "lng": 76.966, "radius_km": 5, "description": "The administrative and shopping hub near the Railway Station." },
+      { "name": "Foothills & Isha", "lat": 10.976, "lng": 76.733, "radius_km": 8, "description": "Western edge featuring the Velliangiri Mountains and Adiyogi." },
+      { "name": "Northern Educational Belt", "lat": 11.050, "lng": 76.990, "radius_km": 6, "description": "Tech parks, universities, and modern entertainment zones." },
+      { "name": "Southern Industrial Zone", "lat": 10.920, "lng": 76.980, "radius_km": 10, "description": "Automotive clusters and heritage industrial museums." }
+    ]
+  },
+  {
+    "city": "Hyderabad",
+    "weather_type": "semi_arid_hot",
+    "avg_travel_speed_kmph": 20,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Paradise Biryani", "type": "Iconic Biryani", "rating": "4.4/5" },
+        { "name": "Shah Ghouse", "type": "Mughlai Heritage", "rating": "4.5/5" },
+        { "name": "Adaa (Falaknuma)", "type": "Royal Fine Dining", "rating": "4.8/5" },
+        { "name": "Jewel of Nizams", "type": "Upscale Hyderabadi", "rating": "4.6/5" },
+        { "name": "Chutneys", "type": "Modern South Indian", "rating": "4.4/5" }
+      ],
+      "accommodation": [
+        { "name": "Taj Falaknuma Palace", "class": "Ultra-Luxury Palace", "rating": "4.9/5" },
+        { "name": "ITC Kohenur", "class": "Luxury Sustainable", "rating": "4.7/5" },
+        { "name": "Trident Hyderabad", "class": "Modern Luxury HITEC", "rating": "4.6/5" },
+        { "name": "The Park Hyderabad", "class": "Boutique Luxury Central", "rating": "4.3/5" },
+        { "name": "Hyderabad Marriott", "class": "Luxury Lake-view", "rating": "4.5/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "Old City Heritage", "lat": 17.361, "lng": 78.474, "radius_km": 3, "description": "Historical core featuring the Charminar and Chowmahalla Palace." },
+      { "name": "HITEC City", "lat": 17.448, "lng": 78.377, "radius_km": 5, "description": "The tech corridor with malls, parks, and corporate hubs." },
+      { "name": "Hussain Sagar Central", "lat": 17.412, "lng": 78.475, "radius_km": 4, "description": "Lakeside attractions and the necklace road circuit." }
+    ]
+  },
+  {
+    "state": "Kerala",
+    "weather_type": "tropical_monsoon",
+    "avg_travel_speed_kmph": 22,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Paragon (Kochi)", "type": "South Indian Legend", "rating": "4.6/5" },
+        { "name": "Dhe Puttu", "type": "Creative Keralan", "rating": "4.3/5" },
+        { "name": "Oceanos (Fort Kochi)", "type": "Seafood Heritage", "rating": "4.5/5" },
+        { "name": "Villa Maya (Trivandrum)", "type": "Luxury Heritage Fine Dining", "rating": "4.8/5" },
+        { "name": "Rice Boat (Kochi)", "type": "Upscale Coastal", "rating": "4.6/5" }
+      ],
+      "accommodation": [
+        { "name": "Grand Hyatt Kochi Bolgatty", "class": "Luxury Island Resort", "rating": "4.8/5" },
+        { "name": "Brunton Boatyard (CGH Earth)", "class": "Heritage Luxury Kochi", "rating": "4.7/5" },
+        { "name": "The Raviz Kovalam", "class": "Luxury Beachfront", "rating": "4.6/5" },
+        { "name": "Blanket Hotel & Spa (Munnar)", "class": "Luxury Mountain-view", "rating": "4.7/5" },
+        { "name": "Marari Beach Resort", "class": "Luxury Eco-Retreat", "rating": "4.8/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "Kochi Heritage & Tech", "lat": 9.9312, "lng": 76.2673, "radius_km": 15, "description": "Historical Fort Kochi, Mattancherry, and modern Lulu Mall zones." },
+      { "name": "Munnar Tea Belt", "lat": 10.0889, "lng": 77.0595, "radius_km": 20, "description": "Mountainous terrain with high energy cost for travel." },
+      { "name": "Alleppey-Kumarakom", "lat": 9.4981, "lng": 76.3329, "radius_km": 25, "description": "The backwater circuit where water-speed (8-10 kmph) applies." },
+      { "name": "Trivandrum-Kovalam Belt", "lat": 8.4875, "lng": 76.9486, "radius_km": 15, "description": "The administrative core and the southern beach circuit." },
+      { "name": "Wayanad Northern Hills", "lat": 11.6050, "lng": 76.0830, "radius_km": 30, "description": "Spread out mountain district; travel times are high due to forest roads." }
+    ]
+  },
+  {
+    "city": "Delhi NCR",
+    "weather_type": "extreme_continental",
+    "avg_travel_speed_kmph": 21,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Indian Accent", "type": "Modern Indian Fine Dining", "rating": "4.9/5" },
+        { "name": "Bukhara (ITC Maurya)", "type": "Legendary North Indian", "rating": "4.8/5" },
+        { "name": "Karim’s (Old Delhi)", "type": "Mughlai Heritage", "rating": "4.4/5" },
+        { "name": "Dum Pukht", "type": "Awadhi Fine Dining", "rating": "4.7/5" },
+        { "name": "1911 (The Imperial)", "type": "Colonial Multi-cuisine", "rating": "4.6/5" }
+      ],
+      "accommodation": [
+        { "name": "The Leela Palace New Delhi", "class": "Royal Luxury", "rating": "4.8/5" },
+        { "name": "The Imperial New Delhi", "class": "Iconic Heritage Luxury", "rating": "4.7/5" },
+        { "name": "The Lodhi", "class": "Boutique Ultra-Luxury", "rating": "4.6/5" },
+        { "name": "JW Marriott Aerocity", "class": "Business Luxury", "rating": "4.5/5" },
+        { "name": "Taj Mahal, New Delhi", "class": "Classic Luxury Central", "rating": "4.6/5" }
+      ]
+    },
+    "aqi_sensitivity": true,
+    "traffic_multipliers": { "fog_winter": 1.6, "vip_movement": 2.0, "protest_surge": 1.5 },
+    "clusters": [
+      { "name": "Imperial Delhi", "lat": 28.6129, "lng": 77.2295, "radius_km": 5 },
+      { "name": "Mughal Heart", "lat": 28.6507, "lng": 77.2334, "radius_km": 3 },
+      { "name": "Qutub-Mehrauli Belt", "lat": 28.5244, "lng": 77.1855, "radius_km": 6 }
+    ]
+  },
+  {
+    "city": "Bangalore",
+    "state": "Karnataka",
+    "avg_speed": 15,
+    "traffic_logic": "avoid_rain_peak",
+    "recommendations": {
+      "restaurants": [
+        { "name": "MTR (Mavalli Tiffin Rooms)", "type": "Legendary South Indian", "rating": "4.7/5" },
+        { "name": "Karavalli (Gateway Hotel)", "type": "Coastal South Indian", "rating": "4.6/5" },
+        { "name": "Corner House", "type": "Iconic Dessert", "rating": "4.8/5" },
+        { "name": "Koshy's", "type": "Heritage Multi-cuisine", "rating": "4.2/5" },
+        { "name": "Lupa", "type": "European Fine Dining", "rating": "4.5/5" }
+      ],
+      "accommodation": [
+        { "name": "The Ritz-Carlton Bangalore", "class": "Modern Ultra-Luxury", "rating": "4.7/5" },
+        { "name": "The Leela Palace Bengaluru", "class": "Palatial Luxury", "rating": "4.8/5" },
+        { "name": "JW Marriott Bengaluru", "class": "City Center Luxury", "rating": "4.6/5" },
+        { "name": "ITC Gardenia", "class": "Luxury Sustainable", "rating": "4.7/5" },
+        { "name": "Taj West End", "class": "Historic Garden Luxury", "rating": "4.7/5" }
+      ]
+    },
+    "clusters": [
+      { "id": "BLR_C1", "name": "Heritage & Govt", "lat": 12.97, "lng": 77.59 },
+      { "id": "BLR_C2", "name": "Old Bangalore", "lat": 12.94, "lng": 77.57 },
+      { "id": "BLR_C3", "name": "IT & Lifestyle", "lat": 12.97, "lng": 77.64 },
+      { "id": "BLR_C4", "name": "The Green Belt", "lat": 12.83, "lng": 77.58 },
+      { "id": "BLR_C5", "name": "Northern Transit", "lat": 13.04, "lng": 77.59 }
+    ]
+  },
+  {
+    "state": "Uttar Pradesh (Agra)",
+    "weather_type": "extreme_continental",
+    "avg_travel_speed_kmph": 18,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Esphahan (Oberoi)", "type": "Royal Mughlai Fine Dining", "rating": "4.9/5" },
+        { "name": "Pinch of Spice", "type": "Popular North Indian", "rating": "4.4/5" },
+        { "name": "Taj Bano", "type": "Upscale Buffet", "rating": "4.5/5" },
+        { "name": "Dasaprakash", "type": "Vegetarian Specialty", "rating": "4.2/5" },
+        { "name": "Salt Cafe", "type": "Rooftop Modern", "rating": "4.1/5" }
+      ],
+      "accommodation": [
+        { "name": "The Oberoi Amarvilas", "class": "Ultra-Luxury Taj-view", "rating": "4.9/5" },
+        { "name": "Taj Hotel & Convention Centre", "class": "Modern Luxury", "rating": "4.6/5" },
+        { "name": "ITC Mughal", "class": "Heritage Resort Luxury", "rating": "4.5/5" },
+        { "name": "Courtyard by Marriott Agra", "class": "Premium Business", "rating": "4.4/5" },
+        { "name": "Radisson Hotel Agra", "class": "City Hub Luxury", "rating": "4.3/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "Taj Protected Zone", "lat": 27.1751, "lng": 78.0421, "radius_km": 5, "description": "Electric-only Taj Trapezium Zone (TTZ); restricted vehicle access." },
+      { "name": "Mughal Heritage Center", "lat": 27.1850, "lng": 78.0200, "radius_km": 8, "description": "Dense urban core containing Agra Fort and the new Metro corridor." },
+      { "name": "Imperial Outskirts", "lat": 27.1000, "lng": 77.6700, "radius_km": 45, "description": "Extended transit zone covering Fatehpur Sikri and the Sikandra-Akbar tomb circuit." }
+    ]
+  },
+  {
+    "state": "Rajasthan (Jaipur)",
+    "weather_type": "semi_arid_monsoon",
+    "avg_travel_speed_kmph": 22,
+    "recommendations": {
+      "restaurants": [
+        { "name": "Suvarna Mahal (Rambagh)", "type": "Royal Rajasthani Fine Dining", "rating": "4.9/5" },
+        { "name": "Laxmi Mishthan Bhandar (LMB)", "type": "Legendary Heritage Veg", "rating": "4.3/5" },
+        { "name": "The Peacock Rooftop Cafe", "type": "Casual View-centric", "rating": "4.5/5" },
+        { "name": "Baradari", "type": "Modern Royal Indian", "rating": "4.6/5" },
+        { "name": "Handi", "type": "Traditional Meat Specialties", "rating": "4.2/5" }
+      ],
+      "accommodation": [
+        { "name": "Rambagh Palace", "class": "Ultra-Luxury Living Heritage", "rating": "4.9/5" },
+        { "name": "The Oberoi Rajvilas", "class": "Luxury Resort", "rating": "4.8/5" },
+        { "name": "ITC Rajputana", "class": "Luxury Modern Heritage", "rating": "4.6/5" },
+        { "name": "Fairmont Jaipur", "class": "Luxury Palatial Theme", "rating": "4.7/5" },
+        { "name": "Jai Mahal Palace", "class": "Classic Heritage Luxury", "rating": "4.7/5" }
+      ]
+    },
+    "clusters": [
+      { "name": "The Walled City (Pink City)", "lat": 26.9200, "lng": 75.8200, "radius_km": 10, "description": "Historical grid-pattern city; best navigated via E-Rickshaws." },
+      { "name": "Amer-Fort Ridge", "lat": 26.9850, "lng": 75.8510, "radius_km": 15, "description": "Hilly terrain containing the fort trio (Amer, Nahargarh, Jaigarh)." },
+      { "name": "Modern Jaipur & South", "lat": 26.8900, "lng": 75.8100, "radius_km": 20, "description": "The newer administrative core featuring wide boulevards and luxury hotels." }
+    ]
+  }
+]
