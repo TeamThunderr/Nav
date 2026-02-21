@@ -1,5 +1,6 @@
 ﻿import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import IntroSequence from '../components/IntroSequence';
 import MapboxBackground from '../components/MapboxBackground';
 import ProfileButton from '../components/ProfileButton';
 import { api } from '../services/api';
@@ -76,8 +77,8 @@ const FEATURES = [
     {
         icon: (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9" stroke="#34d399" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M20 20v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15" stroke="#00c9ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M4 4v5h.582m15.356 2A8.001 8 0 0 0 4.582 9m0 0H9" stroke="#34d399" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M20 20v-5h-.581m0 0a8.003 8 0 0 1-15.357-2m15.357 2H15" stroke="#00c9ff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
         ),
         label: 'Auto-Replan',
@@ -98,6 +99,11 @@ interface TripIntent {
 // ── Main Landing Page ───────────────────────────────────────────
 export default function LandingPage() {
     const navigate = useNavigate();
+    const [showIntro, setShowIntro] = useState(() => {
+        // Only show once per session to avoid annoying the user on every internal nav
+        return !sessionStorage.getItem('onboarding_complete');
+    });
+    const [onboardingFinished, setOnboardingFinished] = useState(false);
     const [query, setQuery] = useState('');
     const [isListening, setIsListening] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
@@ -171,8 +177,27 @@ export default function LandingPage() {
     const handleGenerate = () => void runGenerate(query);
     const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') handleGenerate(); };
 
+    const handleOnboardingFinish = (data: { fullName: string; preference: string }) => {
+        // Save to session so it doesn't repeat
+        sessionStorage.setItem('onboarding_complete', 'true');
+        sessionStorage.setItem('user_profile', JSON.stringify(data));
+
+        // Trigger exit animation
+        setOnboardingFinished(true);
+
+        // Wait for exit animation to finish
+        setTimeout(() => {
+            setShowIntro(false);
+        }, 1200);
+    };
+
     return (
         <div className="landing-root">
+            {showIntro && (
+                <div className={`intro-container ${onboardingFinished ? 'onboarding-finished' : ''}`}>
+                    <IntroSequence onFinish={handleOnboardingFinish} />
+                </div>
+            )}
 
             {/* â”€â”€ Mapbox dark map underlay (fixed, blurred, dimmed) â”€â”€ */}
             <MapboxBackground />
@@ -180,7 +205,7 @@ export default function LandingPage() {
             <div className="landing-bg" />
 
             {/* Navigation Overlay */}
-            <header className="landing-nav" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '30px 40px' }}>
+            <header className="lp-header glass" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '30px 40px' }}>
                 <div className="landing-logo">
                     <div className="logo-mark">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
