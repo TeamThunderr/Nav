@@ -12,15 +12,16 @@ const MODEL_NAME = process.env.OLLAMA_MODEL || 'llama3';
 // MAIN FUNCTION
 // ------------------------------------------------------------
 
-async function parseIntent(transcript, previousIntent = null) {
+async function parseIntent(transcript, previousIntent = null, urlOverride = null) {
     if (!transcript || transcript.trim().length === 0) {
         return emptyIntent();
     }
 
     try {
         const prompt = buildPrompt(transcript, previousIntent);
+        const targetUrl = urlOverride || OLLAMA_URL;
 
-        const response = await axios.post(OLLAMA_URL, {
+        const response = await axios.post(targetUrl, {
             model: MODEL_NAME,
             prompt: prompt,
             stream: false,

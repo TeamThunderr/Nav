@@ -1,5 +1,11 @@
 // Centralised API client — all backend calls go through here
 // No business logic in this file.
+//
+// Routing rules:
+//   Browser → localhost:3001 (backend)  for ALL requests
+//   Backend → 192.168.1.116:11434       for Ollama/LLM calls  (via OLLAMA_URL in server .env)
+//
+// The frontend NEVER calls Ollama directly.
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
 
@@ -21,14 +27,24 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<unknow
 }
 
 export const api = {
+    // ── Backend / Itinerary ──────────────────────────────────────────────────
     getItinerary: (id: string) => apiFetch(`/api/itinerary/${id}`),
     suggestReorder: (body: object) => apiFetch('/api/reorder/suggest', { method: 'POST', body: JSON.stringify(body) }),
     acceptReorder: (body: object) => apiFetch('/api/reorder/accept', { method: 'POST', body: JSON.stringify(body) }),
     rejectReorder: (body: object) => apiFetch('/api/reorder/reject', { method: 'POST', body: JSON.stringify(body) }),
     getSampleItinerary: () => apiFetch('/api/simulation/sample'),
     runSimulation: (body: object) => apiFetch('/api/simulation/run', { method: 'POST', body: JSON.stringify(body) }),
-    parseIntent: (body: { transcript: string; previousIntent?: any }) => apiFetch('/api/intent/parse', { method: 'POST', body: JSON.stringify(body) }),
-    chatWithAssistant: (body: { message: string; context?: any }) => apiFetch('/api/intent/chat', { method: 'POST', body: JSON.stringify(body) }),
-    generatePlan: (body: object) => apiFetch('/api/itinerary/generate-plan', { method: 'POST', body: JSON.stringify(body) }),
-    getCityData: (city: string) => apiFetch(`/api/itinerary/city-data/${city}`),
+
+    // ── AI / LLM — proxied through backend → Ollama (192.168.1.116:11434) ──
+    parseIntent: (body: { transcript: string; previousIntent?: any }) =>
+        apiFetch('/api/intent/parse', { method: 'POST', body: JSON.stringify(body) }),
+
+    chatWithAssistant: (body: { message: string; context?: any }) =>
+        apiFetch('/api/intent/chat', { method: 'POST', body: JSON.stringify(body) }),
+
+    generatePlan: (body: object) =>
+        apiFetch('/api/itinerary/generate-plan', { method: 'POST', body: JSON.stringify(body) }),
+
+    getCityData: (city: string) =>
+        apiFetch(`/api/itinerary/city-data/${city}`),
 };

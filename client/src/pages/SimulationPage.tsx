@@ -12,9 +12,10 @@ import SimulationMap from '../components/simulation/SimulationMap';
 import AIProposalModal from '../components/simulation/AIProposalModal';
 import DisruptionPanel from '../components/simulation/DisruptionPanel';
 import VersionHistory from '../components/simulation/VersionHistory';
+import DayTabs from '../components/planner/DayTabs';
 
 
-const DAY2_DISRUPTED_IDXS = new Set([0, 2]);
+
 
 // ── Proposal Generator — deterministic, no AI call needed ────────────────────
 function buildProposal(
@@ -136,7 +137,7 @@ function buildProposal(
 
         case 'weather': {
             // Only reorder within pending; done activities stay pinned
-            const outdoorPending = pending.filter((_, i) => DAY2_DISRUPTED_IDXS.has(activeActIdx + i));
+            const outdoorPending = pending.filter(a => a.category === 'attraction');
             const outdoorPendingIds = new Set(outdoorPending.map(a => a.id));
             const indoorFirst = [
                 ...pending.filter(a => !outdoorPendingIds.has(a.id)),
@@ -171,12 +172,29 @@ function buildProposal(
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function SimulationPage() {
     const navigate = useNavigate();
-    const query = sessionStorage.getItem('travaultQuery') ?? 'Trip to Chennai';
-    const { cityName, center, days } = useMemo(() => generateItinerary(query), [query]);
 
-    const [activeDay] = useState(1);
+    // ── Load shared state from storage ──────────────────────────────────────
+    const storedQuery = sessionStorage.getItem('travaultQuery') ?? 'Trip to Chennai';
+    const storedPlan = useMemo(() => {
+        const saved = sessionStorage.getItem('travault_plan');
+        if (saved) {
+            try {
+                return JSON.parse(saved);
+            } catch (e) {
+                console.error('Failed to parse stored plan', e);
+            }
+        }
+        return null;
+    }, []);
+
+    const { cityName, center, days } = useMemo(() => {
+        return storedPlan || generateItinerary(storedQuery);
+    }, [storedPlan, storedQuery]);
+
+    const [activeDay, setActiveDay] = useState(0);
     const [activeActIdx, setActiveActIdx] = useState(0);
     const [rainMode, setRainMode] = useState(false);
+    const [showWhatIf, setShowWhatIf] = useState(false);
 
     // ── New adaptive state ───────────────────────────────────────────────────
     const [workingActivities, setWorkingActivities] = useState<Activity[]>([]);
@@ -184,12 +202,33 @@ export default function SimulationPage() {
     const [versions, setVersions] = useState<ItineraryVersion[]>([]);
     const [crowdReportedIds, setCrowdReportedIds] = useState<Set<string>>(new Set());
     const [etaDriftMinutes, setEtaDriftMinutes] = useState<number>(0);
+    const [readinessChecked, setReadinessChecked] = useState(false);
 
     const baseActivities = days[activeDay]?.activities ?? [];
+
+    // ── Date-awareness ────────────────────────────────────────────────────────
+    const todayISO = new Date().toISOString().split('T')[0];
+    const dayDate = days[activeDay]?.fullDate;
+
+    const dayStatus = useMemo(() => {
+        if (!dayDate) return 'live';
+        if (dayDate < todayISO) return 'past';
+        if (dayDate > todayISO) return 'upcoming';
+        return 'live';
+    }, [dayDate, todayISO]);
 
     // ── Real-time Journey tracking ──────────────────────────────────────────
     useEffect(() => {
         const calculateActiveIdx = () => {
+            if (dayStatus === 'upcoming') {
+                setActiveActIdx(-1);
+                return;
+            }
+            if (dayStatus === 'past') {
+                setActiveActIdx(workingActivities.length > 0 ? workingActivities.length : baseActivities.length);
+                return;
+            }
+
             const now = new Date();
             const currentActs = workingActivities.length > 0 ? workingActivities : baseActivities;
             if (currentActs.length === 0) return;
@@ -218,20 +257,22 @@ export default function SimulationPage() {
         return () => clearInterval(interval);
     }, [workingActivities, baseActivities]);
 
-    // Initialise workingActivities from mock data
+    // Initialise/Swap workingActivities when day changes
     useEffect(() => {
-        if (baseActivities.length > 0 && workingActivities.length === 0) {
-            setWorkingActivities(baseActivities);
+        if (days[activeDay]) {
+            setWorkingActivities(days[activeDay].activities);
+            setVersions([]); // Reset versions for the new day simulation
+            setProposal(null);
+            setRainMode(false);
+            setEtaDriftMinutes(0);
         }
-    }, [baseActivities]); // eslint-disable-line
+    }, [activeDay, days]);
 
     const currentActivities = workingActivities.length > 0 ? workingActivities : baseActivities;
 
     const disruptedIds = useMemo(() => {
-        const ids = new Set<string>();
-        currentActivities.forEach((act, i) => { if (DAY2_DISRUPTED_IDXS.has(i)) ids.add(act.id); });
-        return ids;
-    }, [currentActivities]);
+        return new Set<string>();
+    }, []);
 
 
 
@@ -266,11 +307,11 @@ export default function SimulationPage() {
         // Apply new ordering
         if (accepted.action === 'reorder' && accepted.newOrder) {
             const ordered = accepted.newOrder
-                .map(id => currentActivities.find(a => a.id === id))
+                .map(id => currentActivities.find((a: Activity) => a.id === id))
                 .filter(Boolean) as Activity[];
             setWorkingActivities(ordered);
         } else if (accepted.action === 'swap' && accepted.swapTargetId && accepted.swapAlternative) {
-            const swapped = currentActivities.map(a =>
+            const swapped = currentActivities.map((a: Activity) =>
                 a.id === accepted.swapTargetId
                     ? { ...a, name: accepted.swapAlternative!.name, description: accepted.swapAlternative!.description, coords: accepted.swapAlternative!.coords }
                     : a
@@ -308,7 +349,7 @@ export default function SimulationPage() {
         setProposal(null);
 
         const ordered = orderedIds
-            .map(id => currentActivities.find(a => a.id === id))
+            .map(id => currentActivities.find((a: Activity) => a.id === id))
             .filter(Boolean) as Activity[];
         setWorkingActivities(ordered);
 
@@ -350,22 +391,36 @@ export default function SimulationPage() {
                 </button>
 
                 <div className="sim-topbar-title">
-                    <div className="sim-live-pill">
-                        <span className="sim-live-dot" />
-                        LIVE
-                    </div>
+                    {dayStatus === 'live' ? (
+                        <div className="sim-live-pill">
+                            <span className="sim-live-dot" />
+                            LIVE
+                        </div>
+                    ) : dayStatus === 'upcoming' ? (
+                        <div className="sim-upcoming-pill">
+                            UPCOMING
+                        </div>
+                    ) : (
+                        <div className="sim-past-pill">
+                            COMPLETE
+                        </div>
+                    )}
                     <span className="sim-dest">{cityName}</span>
-                    <span className="sim-day-label">{day?.label} — {day?.date}</span>
+                    <DayTabs days={days} active={activeDay} onChange={setActiveDay} />
                     {versions.length > 0 && (
                         <span className="sim-version-pill">v{versions.length + 1}</span>
                     )}
                 </div>
 
-                <button className="sim-judge-btn" onClick={() => navigate('/demo')} title="Judge Master Controls">
+                <button
+                    className={`sim-judge-btn ${showWhatIf ? 'active' : ''}`}
+                    onClick={() => setShowWhatIf(!showWhatIf)}
+                    title="What-If Disruption Analysis"
+                >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
-                    Judge Mode
+                    What If Disrupt
                 </button>
             </header>
 
@@ -375,8 +430,34 @@ export default function SimulationPage() {
                 {/* ── Sidebar ─────────────────────────────────────────── */}
                 <aside className="sim-sidebar">
 
+                    {/* Journey Readiness (only for live day start) */}
+                    {dayStatus === 'live' && activeActIdx === 0 && !readinessChecked && (
+                        <div className="sim-readiness-card">
+                            <div className="sim-readiness-icon">☀️</div>
+                            <div className="sim-readiness-content">
+                                <h4>Ready to head out?</h4>
+                                <p>Your first stop, {currentActivities[0]?.name}, is planned for {currentActivities[0]?.time}.</p>
+                                <div className="sim-readiness-actions">
+                                    <button
+                                        className="sim-readiness-btn sim-readiness-btn--ready"
+                                        onClick={() => setReadinessChecked(true)}
+                                    >
+                                        I'm Ready
+                                    </button>
+                                    <button
+                                        className="sim-readiness-btn sim-readiness-btn--late"
+                                        onClick={() => setShowWhatIf(true)}
+                                    >
+                                        Running Late
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Stats Header */}
                     <div className="sim-gauge-card">
+                        {/* ... */}
 
                         <div className="sim-stats-row">
                             <div className="sim-stat">
@@ -444,16 +525,18 @@ export default function SimulationPage() {
                 </main>
 
                 {/* ── Right panel: Disruption Controls ──────────────── */}
-                <aside className="sim-right-panel">
-                    <DisruptionPanel
-                        activities={currentActivities}
-                        activeActIdx={activeActIdx}
-                        rainMode={rainMode}
-                        hasActivePendingProposal={proposal !== null}
-                        onDisruption={dispatchDisruption}
-                        onRainToggle={handleRainToggle}
-                    />
-                </aside>
+                {showWhatIf && (
+                    <aside className="sim-right-panel">
+                        <DisruptionPanel
+                            activities={currentActivities}
+                            activeActIdx={activeActIdx}
+                            rainMode={rainMode}
+                            hasActivePendingProposal={proposal !== null}
+                            onDisruption={dispatchDisruption}
+                            onRainToggle={handleRainToggle}
+                        />
+                    </aside>
+                )}
             </div>
 
             {/* ── AI Proposal Modal (human-in-the-loop) ───────────────────── */}

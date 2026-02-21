@@ -468,6 +468,7 @@ async function generatePlanFromIntent(intent) {
         days.push({
             label: `Day ${dayNumber}`,
             date: new Date(start.getTime() + i * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+            fullDate: new Date(start.getTime() + i * 86400000).toISOString().split('T')[0],
             activities: dayActivities
         });
     }
