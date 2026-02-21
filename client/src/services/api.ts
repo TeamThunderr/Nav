@@ -27,4 +27,5 @@ export const api = {
     rejectReorder: (body: object) => apiFetch('/api/reorder/reject', { method: 'POST', body: JSON.stringify(body) }),
     getSampleItinerary: () => apiFetch('/api/simulation/sample'),
     runSimulation: (body: object) => apiFetch('/api/simulation/run', { method: 'POST', body: JSON.stringify(body) }),
+    parseIntent: (body: { transcript: string }) => apiFetch('/api/intent/parse', { method: 'POST', body: JSON.stringify(body) }),
 };

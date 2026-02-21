@@ -4,6 +4,7 @@
   "description": "Smart Itinerary Optimizer — risk-aware, resilience-optimized travel planning",
   "private": true,
   "scripts": {
+    "dev": "concurrently --names \"server,client\" --prefix-colors \"cyan,magenta\" \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
     "dev:server": "cd server && npm run dev",
     "dev:client": "cd client && npm run dev",
     "install:all": "cd server && npm install && cd ../client && npm install",
@@ -13,5 +14,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/TeamThunderr/Nav.git"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
   }
 }
