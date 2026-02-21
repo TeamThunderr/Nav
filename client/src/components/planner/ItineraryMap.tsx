@@ -55,7 +55,7 @@ export default function ItineraryMap({
 
         const map = new mapboxgl.Map({
             container: containerRef.current,
-            style: 'mapbox://styles/mapbox/navigation-night-v1',
+            style: 'mapbox://styles/mapbox/dark-v11',
             center,
             zoom: 11,
             pitch: 30,

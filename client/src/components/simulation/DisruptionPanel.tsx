@@ -1,0 +1,184 @@
+import { useState } from 'react';
+import type { Activity } from '../../data/mockItinerary';
+import type { DisruptionEvent } from '../../data/tripControl.types';
+
+interface Props {
+    activities: Activity[];
+    activeActIdx: number;          // activities[0..activeActIdx-1] are done
+    rainMode: boolean;
+    hasActivePendingProposal: boolean;
+    onDisruption: (event: DisruptionEvent) => void;
+    onRainToggle: (val: boolean) => void;
+}
+
+function makeId() { return Math.random().toString(36).slice(2, 9); }
+function nowISO() { return new Date().toISOString(); }
+
+export default function DisruptionPanel({
+    activities,
+    activeActIdx,
+    rainMode,
+    hasActivePendingProposal,
+    onDisruption,
+    onRainToggle,
+}: Props) {
+    // Only upcoming (pending) activities can be crowd-reported
+    const pendingActivities = activities.slice(activeActIdx);
+    const [lateStart, setLateStart] = useState('09:45');
+    const [transitDrift, setTransitDrift] = useState(25);
+    const [crowdActId, setCrowdActId] = useState<number>(pendingActivities[0]?.id ?? 0);
+    const [showLateForm, setShowLateForm] = useState(false);
+    const [showTransitForm, setShowTransitForm] = useState(false);
+    const [showCrowdForm, setShowCrowdForm] = useState(false);
+
+    const disabled = hasActivePendingProposal;
+
+    const fireLateStart = () => {
+        const [h, m] = lateStart.split(':').map(Number);
+        const planned = 9 * 60;
+        const actual = h * 60 + m;
+        const delayMins = Math.max(0, actual - planned);
+        onDisruption({
+            id: makeId(), type: 'late_start', timestamp: nowISO(),
+            payload: { plannedStart: '09:00', actualStart: lateStart, delayMins },
+        });
+        setShowLateForm(false);
+    };
+
+    const fireTransitDelay = () => {
+        const affectedFromId = activities[1]?.id ?? activities[0]?.id ?? 0;
+        onDisruption({
+            id: makeId(), type: 'transit_delay', timestamp: nowISO(),
+            payload: { etaDriftMins: transitDrift, affectedFromId },
+        });
+        setShowTransitForm(false);
+    };
+
+    const fireCrowdReport = () => {
+        onDisruption({
+            id: makeId(), type: 'crowd_report', timestamp: nowISO(),
+            payload: { activityId: crowdActId, crowdLevel: 'high' },
+        });
+        setShowCrowdForm(false);
+    };
+
+    const fireWeather = () => {
+        const newVal = !rainMode;
+        onRainToggle(newVal);
+        if (newVal) {
+            onDisruption({
+                id: makeId(), type: 'weather', timestamp: nowISO(),
+                payload: {
+                    condition: 'rain',
+                    affectedIds: activities.filter((_, i) => i === 0 || i === 2).map(a => a.id),
+                },
+            });
+        }
+    };
+
+    return (
+        <div className="dp-panel">
+            <p className="dp-panel-title">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#f59e0b" strokeWidth="1.8" /><path d="M12 8v4M12 16h.01" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" /></svg>
+                Disruption Controls
+            </p>
+            {disabled && <p className="dp-pending-notice">⏸ Resolve pending proposal first</p>}
+
+            {/* ── Late Start ── */}
+            <div className="dp-trigger-wrap">
+                <button
+                    className="dp-trigger-btn dp-trigger-btn--late"
+                    disabled={disabled}
+                    onClick={() => { setShowLateForm(v => !v); setShowTransitForm(false); setShowCrowdForm(false); }}
+                >
+                    ⏱ Late Start
+                </button>
+                {showLateForm && (
+                    <div className="dp-form">
+                        <label className="dp-form-label">Actual start time</label>
+                        <input
+                            type="time"
+                            className="dp-time-input"
+                            value={lateStart}
+                            min="09:00" max="12:00"
+                            onChange={e => setLateStart(e.target.value)}
+                        />
+                        <p className="dp-form-hint">Planned: 09:00 AM · Delay: {Math.max(0, (() => { const [h, m] = lateStart.split(':').map(Number); return (h * 60 + m) - 540; })())} min</p>
+                        <button className="dp-form-fire" onClick={fireLateStart}>Trigger &amp; Analyse</button>
+                    </div>
+                )}
+            </div>
+
+            {/* ── Transit Delay ── */}
+            <div className="dp-trigger-wrap">
+                <button
+                    className="dp-trigger-btn dp-trigger-btn--transit"
+                    disabled={disabled}
+                    onClick={() => { setShowTransitForm(v => !v); setShowLateForm(false); setShowCrowdForm(false); }}
+                >
+                    🚌 Transit Delay
+                </button>
+                {showTransitForm && (
+                    <div className="dp-form">
+                        <label className="dp-form-label">ETA drift: <strong>{transitDrift} min</strong></label>
+                        <input
+                            type="range" min={10} max={90} step={5}
+                            value={transitDrift}
+                            onChange={e => setTransitDrift(Number(e.target.value))}
+                            className="dp-slider"
+                        />
+                        <div className="dp-slider-labels"><span>10 min</span><span>90 min</span></div>
+                        <button className="dp-form-fire" onClick={fireTransitDelay}>Trigger &amp; Analyse</button>
+                    </div>
+                )}
+            </div>
+
+            {/* ── Crowd Report ── */}
+            <div className="dp-trigger-wrap">
+                <button
+                    className="dp-trigger-btn dp-trigger-btn--crowd"
+                    disabled={disabled}
+                    onClick={() => { setShowCrowdForm(v => !v); setShowLateForm(false); setShowTransitForm(false); }}
+                >
+                    👥 Report Crowd
+                </button>
+                {showCrowdForm && (
+                    <div className="dp-form">
+                        <label className="dp-form-label">Which activity is crowded?</label>
+                        <select
+                            className="dp-select"
+                            value={crowdActId}
+                            onChange={e => setCrowdActId(Number(e.target.value))}
+                        >
+                            {pendingActivities.length === 0 && (
+                                <option disabled>All activities completed</option>
+                            )}
+                            {pendingActivities.map(a => (
+                                <option key={a.id} value={a.id}>{a.time} — {a.name}</option>
+                            ))}
+                        </select>
+                        {pendingActivities.length === 0 && (
+                            <p className="dp-form-hint" style={{ color: '#f87171' }}>No upcoming activities to report.</p>
+                        )}
+                        <button
+                            className="dp-form-fire"
+                            onClick={fireCrowdReport}
+                            disabled={pendingActivities.length === 0}
+                        >Report &amp; Analyse</button>
+                    </div>
+                )}
+            </div>
+
+            {/* ── Weather ── */}
+            <div className="dp-trigger-wrap">
+                <button
+                    className={`dp-trigger-btn dp-trigger-btn--weather ${rainMode ? 'dp-trigger-btn--active' : ''}`}
+                    onClick={fireWeather}
+                    disabled={disabled && !rainMode}
+                >
+                    {rainMode ? '🌧 Rain Active' : '☀ Simulate Rain'}
+                </button>
+            </div>
+        </div>
+    );
+}
