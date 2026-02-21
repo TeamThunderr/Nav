@@ -1,6 +1,7 @@
 ﻿import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MapboxBackground from '../components/MapboxBackground';
+import ProfileButton from '../components/ProfileButton';
 import { api } from '../services/api';
 
 const SUGGESTIONS = [
@@ -196,6 +197,9 @@ export default function LandingPage() {
                         <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                 </button>
+
+                {/* Profile button */}
+                <ProfileButton />
             </header>
 
             {/* â”€â”€ Hero â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
