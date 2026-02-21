@@ -4882,6 +4882,12 @@ h3 {
   }
 }
 
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .planner-sidebar {
   z-index: 10 !important;
 }
