@@ -41,17 +41,7 @@ const DEMO_CONTEXT = {
 };
 
 /** Sample context for the demo — simulates a stormy afternoon */
-const DEMO_CONTEXT = {
-    weatherSeverity: 0.75,  // stormy
-    isWeatherSensitive: true,
-    crowdLevel: 0.55,
-    isOutdoor: true,
-    actualDelayMin: 25,
-    expectedDurationMin: 60,
-    totalDetourMin: 15,
-    tripBudgetMin: 480,
-    // fatigueLoad is computed per-activity below
-};
+
 
 async function getSampleItinerary(req, res) {
     // Compute initial resilience score for the sample
