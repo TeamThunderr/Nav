@@ -2,6 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import IntroSequence from '../components/IntroSequence';
 import MapboxBackground from '../components/MapboxBackground';
+import TravelLoader from '../components/TravelLoader';
 import TripSearchBar, { TripSearchData } from '../components/TripSearchBar';
 import { api } from '../services/api';
 
@@ -63,6 +64,9 @@ interface TripIntent {
 }
 
 // ── Main Landing Page ───────────────────────────────────────────
+// Module-level flag: resets on every browser refresh, persists during SPA nav
+let _introShown = false;
+
 export default function LandingPage() {
     const navigate = useNavigate();
     const [showIntro, setShowIntro] = useState(() => {
@@ -202,6 +206,8 @@ export default function LandingPage() {
 
                 </div>
             </main>
+
+            <TravelLoader isVisible={isLoading} message="Architecting your perfect journey" />
         </div>
     );
 }

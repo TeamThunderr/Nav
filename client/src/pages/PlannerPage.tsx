@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import TravelLoader from '../components/TravelLoader';
+import { generateItinerary, Activity } from '../data/mockItinerary';
 import DayTabs from '../components/planner/DayTabs';
 import ItineraryTimeline from '../components/planner/ItineraryTimeline';
 import ItineraryMap from '../components/planner/ItineraryMap';
 import ConfirmBar from '../components/planner/ConfirmBar';
-import EditActivityModal from '../components/planner/EditActivityModal';
+import EditActivityModal, { parseDurationMins, parseTimeMins, formatTimeMins } from '../components/planner/EditActivityModal';
 import ChatSidebar from '../components/planner/ChatSidebar';
 import ChangePlanModal from '../components/planner/ChangePlanModal';
 import { api } from '../services/api';
@@ -90,9 +92,17 @@ export default function PlannerPage() {
     const [currentIntent, setCurrentIntent] = useState<any>(null);
 
     const [activeDay, setActiveDay] = useState(0);
+    const [isTabLoading, setIsTabLoading] = useState(false);
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [isChangeModalOpen, setIsChangeModalOpen] = useState(false);
     const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
+
+    const handleTabChange = async (idx: number) => {
+        setIsTabLoading(true);
+        await new Promise(r => setTimeout(r, 800));
+        setActiveDay(idx);
+        setIsTabLoading(false);
+    };
 
     // ── Effect: load plan (from sessionStorage if pre-built, else re-fetch) ────
     const loadPlan = async (query: string, existingIntent?: any) => {
@@ -232,7 +242,7 @@ export default function PlannerPage() {
                     <span className="planner-dest">{cityName}</span>
                     <span className="planner-subtitle">{days.length} day{days.length !== 1 ? 's' : ''} · Llama 3 AI Plan</span>
                 </div>
-                <DayTabs days={days} active={activeDay} onChange={setActiveDay} />
+                <DayTabs days={days} active={activeDay} onChange={handleTabChange} />
                 <button className="change-plan-btn" onClick={() => setIsChangeModalOpen(true)}>
                     Change Plan
                 </button>
@@ -283,6 +293,7 @@ export default function PlannerPage() {
                 <EditActivityModal
                     activity={editingActivity}
                     cityName={cityName}
+                    dayActivities={currentActivities}
                     onSave={handleSaveActivity}
                     onClose={() => setEditingActivity(null)}
                 />
@@ -295,6 +306,8 @@ export default function PlannerPage() {
                     onAddPlace={handleAddPlace}
                 />
             )}
+
+            <TravelLoader isVisible={isTabLoading} message="Recalibrating itinerary for selected date" />
         </div>
     );
 }

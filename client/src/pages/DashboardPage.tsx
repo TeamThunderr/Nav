@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import TravelLoader from '../components/TravelLoader';
 
 interface Trip {
     id: string;
@@ -30,6 +32,13 @@ const MOCK_TRIPS: Trip[] = [
 
 export default function DashboardPage() {
     const navigate = useNavigate();
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        // Simulate loading trips from a backend
+        const timer = setTimeout(() => setIsLoading(false), 1500);
+        return () => clearTimeout(timer);
+    }, []);
 
     return (
         <div className="db-root">
@@ -104,6 +113,8 @@ export default function DashboardPage() {
                     </div>
                 </div>
             </main>
+
+            <TravelLoader isVisible={isLoading} message="Synchronizing your global itineraries" />
         </div>
     );
 }

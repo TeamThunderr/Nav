@@ -8,7 +8,7 @@ export interface UserProfile {
 }
 
 interface Props {
-    onFinish: (data: UserProfile) => void;
+    onFinish: (data: { fullName: string; preference: string; travelType: string }) => void;
 }
 
 type Phase = 'globe' | 'title' | 'profile';
@@ -66,12 +66,7 @@ const TRAVEL_TYPES: { value: UserProfile['travelType']; icon: string; label: str
 export default function IntroSequence({ onFinish }: Props) {
     const [phase, setPhase] = useState<Phase>('globe');
     const [currentSpot, setCurrentSpot] = useState(0);
-    const [formData, setFormData] = useState<UserProfile>({
-        fullName: '',
-        nativePlace: '',
-        travelType: 'solo',
-        budgetPreference: 'balanced',
-    });
+    const [formData, setFormData] = useState({ fullName: '', preference: 'balanced', travelType: 'solo' as 'solo' | 'couple' | 'friends' | 'family' });
 
     useEffect(() => {
         if (phase === 'globe') {
@@ -181,38 +176,26 @@ export default function IntroSequence({ onFinish }: Props) {
                             />
                         </div>
 
-                        {/* Native Place */}
                         <div className="intro-input-group">
-                            <label>Where are you from? <span style={{ opacity: 0.5, fontWeight: 400 }}>(Native city)</span></label>
-                            <input
-                                type="text"
-                                value={formData.nativePlace}
-                                onChange={e => setFormData({ ...formData, nativePlace: e.target.value })}
-                                placeholder="e.g. Chennai, Coimbatore, Madurai..."
-                            />
-                        </div>
-
-                        {/* Travel Type */}
-                        <div className="intro-input-group">
-                            <label>Who are you travelling with?</label>
-                            <div className="intro-travel-type-grid">
-                                {TRAVEL_TYPES.map(t => (
-                                    <button
-                                        key={t.value}
-                                        type="button"
-                                        className={`travel-type-btn ${formData.travelType === t.value ? 'active' : ''}`}
-                                        onClick={() => setFormData({ ...formData, travelType: t.value })}
-                                    >
-                                        <span className="tt-icon">{t.icon}</span>
-                                        <span className="tt-label">{t.label}</span>
-                                    </button>
-                                ))}
+                            <label>Travel Type</label>
+                            <div className="intro-pref-options intro-travel-type">
+                                <button type="button" className={formData.travelType === 'solo' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'solo' })}>
+                                    🧳 Solo
+                                </button>
+                                <button type="button" className={formData.travelType === 'couple' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'couple' })}>
+                                    💑 Couple
+                                </button>
+                                <button type="button" className={formData.travelType === 'friends' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'friends' })}>
+                                    🎉 Friends
+                                </button>
+                                <button type="button" className={formData.travelType === 'family' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'family' })}>
+                                    🏠 Family
+                                </button>
                             </div>
                         </div>
 
-                        {/* Budget Preference */}
                         <div className="intro-input-group">
-                            <label>Budget Style</label>
+                            <label>Travel Preference</label>
                             <div className="intro-pref-options">
                                 <button
                                     type="button"

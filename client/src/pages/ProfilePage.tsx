@@ -7,6 +7,7 @@ interface ProfileData {
     nativePlace?: string;
     travelType?: 'solo' | 'couple' | 'friends' | 'group';
     preference: 'budget' | 'balanced' | 'premium';
+    travelType: 'solo' | 'couple' | 'friends' | 'family';
 }
 
 const PREFERENCES = {
@@ -157,6 +158,16 @@ export default function ProfilePage() {
                             </div>
                         </div>
 
+                        <div className="membership-card" style={{ marginTop: '10px', background: 'rgba(255,255,255,0.04)' }}>
+                            <div className="membership-inner">
+                                <span className="m-icon">{TRAVEL_TYPES[profile.travelType].icon}</span>
+                                <div className="m-text">
+                                    <span className="m-label">TRAVEL STYLE</span>
+                                    <span className="m-value">{TRAVEL_TYPES[profile.travelType].label}</span>
+                                </div>
+                            </div>
+                        </div>
+
                         {!isEditing && (
                             <div className="sidebar-actions">
                                 <button className="p-btn p-btn-primary" onClick={() => { setEditForm({ ...profile }); setIsEditing(true); }}>
@@ -293,8 +304,15 @@ export default function ProfilePage() {
                                     <div className="info-tile tile-accent" style={{ '--accent-color': PREFERENCES[profile.preference].color } as any}>
                                         <div className="tile-icon">{PREFERENCES[profile.preference].icon}</div>
                                         <div className="tile-content">
-                                            <span className="tile-label">Travel Soulmate</span>
+                                            <span className="tile-label">Travel Preference</span>
                                             <span className="tile-value">{PREFERENCES[profile.preference].label}</span>
+                                        </div>
+                                    </div>
+                                    <div className="info-tile">
+                                        <div className="tile-icon">{TRAVEL_TYPES[profile.travelType].icon}</div>
+                                        <div className="tile-content">
+                                            <span className="tile-label">Travel Style</span>
+                                            <span className="tile-value">{TRAVEL_TYPES[profile.travelType].label}</span>
                                         </div>
                                     </div>
                                     <div className="info-tile tile-wide">

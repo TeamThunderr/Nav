@@ -1,4 +1,6 @@
 import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import TravelLoader from '../TravelLoader';
 
 interface Props {
     cityName: string;
@@ -9,10 +11,16 @@ interface Props {
 
 export default function ConfirmBar({ cityName, totalDays, totalActivities, onConfirm }: Props) {
     const navigate = useNavigate();
+    const [isConfirming, setIsConfirming] = useState(false);
 
-    const handleConfirm = () => {
+    const handleConfirm = async () => {
+        setIsConfirming(true);
         sessionStorage.setItem('confirmed', 'true');
         onConfirm();
+
+        // Reveal the premium travel loader before simulation
+        await new Promise(r => setTimeout(r, 1800));
+        setIsConfirming(false);
         navigate('/simulation');
     };
 
@@ -35,6 +43,8 @@ export default function ConfirmBar({ cityName, totalDays, totalActivities, onCon
                     </svg>
                 </button>
             </div>
+
+            <TravelLoader isVisible={isConfirming} message="Synchronizing with local conditions..." />
         </div>
     );
 }
