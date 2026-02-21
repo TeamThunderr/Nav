@@ -95,7 +95,14 @@ export default function SimulationPage() {
                 <aside className="sim-sidebar">
                     {/* Resilience Gauge Card */}
                     <div className="sim-gauge-card">
-                        <ResilienceGauge score={score} recovering={recovering} />
+                        <ResilienceGauge
+                            score={score}
+                            recovering={recovering}
+                            displayValue={activeIdx}
+                            subtitle="Spots Completed"
+                            hideRing={false}
+                            hideTitle={true}
+                        />
                     </div>
 
                     {/* Live Timeline fills rest of sidebar */}
@@ -210,7 +217,13 @@ export default function SimulationPage() {
                             <div className="sjp-preview">
                                 <div className="sjp-preview-title">Live Impact Preview</div>
                                 <p className="sjp-preview-sub">Score updates as you configure</p>
-                                <ResilienceGauge score={score} />
+                                <ResilienceGauge
+                                    score={score}
+                                    displayValue={activeIdx}
+                                    subtitle="Spots Completed"
+                                    hideRing={false}
+                                    hideTitle={true}
+                                />
                                 <div className="sjp-impact-list">
                                     {rainMode && (
                                         <div className="sjp-impact-row">

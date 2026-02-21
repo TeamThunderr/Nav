@@ -24,10 +24,12 @@ function placeImage(name: string, w = 600, h = 320) {
 interface Props {
     activity: Activity;
     onClose: () => void;
+    index?: number;
 }
 
-export default function PlacePopup({ activity, onClose }: Props) {
+export default function PlacePopup({ activity, onClose, index }: Props) {
     const color = CAT_COLOR[activity.category] ?? '#00c9ff';
+    const num = index !== undefined ? index : (activity.id % 10) || 10;
 
     return (
         <>
@@ -53,7 +55,7 @@ export default function PlacePopup({ activity, onClose }: Props) {
                         className="popup-num"
                         style={{ background: color }}
                     >
-                        {(activity.id % 10) || 10}
+                        {num}
                     </div>
                     {/* Close btn */}
                     <button className="popup-close" onClick={onClose}>

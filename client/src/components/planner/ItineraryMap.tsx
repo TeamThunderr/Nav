@@ -26,6 +26,7 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
     const markersRef = useRef<mapboxgl.Marker[]>([]);
     const sourceAddedRef = useRef(false);
     const [popupActivity, setPopupActivity] = useState<Activity | null>(null);
+    const [popupIndex, setPopupIndex] = useState<number>(1);
 
     // Init map once — with cinematic fly-in
     useEffect(() => {
@@ -78,38 +79,34 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
         };
     }, []);
 
-    // Redraw markers + route when activities change
+    // ── 1. Create/Remove Markers when activities change ────────────────
     useEffect(() => {
         const map = mapRef.current;
         if (!map) return;
 
-        const draw = () => {
+        const drawMarkers = () => {
             // Remove old markers
             markersRef.current.forEach(m => m.remove());
             markersRef.current = [];
 
             activities.forEach((act, idx) => {
                 const color = CAT_COLOR[act.category] ?? '#00c9ff';
-                const isHovered = hoveredId === act.id;
-
                 const el = document.createElement('div');
-                el.className = 'imap-pin' + (isHovered ? ' imap-pin--hovered' : '');
-                el.style.cssText = `
-                    width: 32px; height: 32px; border-radius: 50%;
-                    background: ${color};
-                    border: 2.5px solid rgba(255,255,255,${isHovered ? 0.9 : 0.4});
-                    display: flex; align-items: center; justify-content: center;
-                    font-size: 13px; font-weight: 700; color: #fff;
-                    cursor: pointer;
-                    box-shadow: ${isHovered ? `0 0 18px 6px ${color}88` : '0 2px 8px rgba(0,0,0,0.55)'};
-                    transition: all 0.25s ease;
-                    z-index: ${isHovered ? 10 : 1};
-                `;
-                el.textContent = String(idx + 1);
+                el.className = 'travault-map-pin';
+                el.dataset.id = String(act.id);
+                el.style.setProperty('--pin-color', color);
+
+                const inner = document.createElement('div');
+                inner.className = 'travault-map-pin-inner';
+                inner.textContent = String(idx + 1);
+                el.appendChild(inner);
 
                 el.addEventListener('mouseenter', () => onMarkerHover(act.id));
                 el.addEventListener('mouseleave', () => onMarkerHover(null));
-                el.addEventListener('click', () => setPopupActivity(act));
+                el.addEventListener('click', () => {
+                    setPopupActivity(act);
+                    setPopupIndex(idx + 1);
+                });
 
                 const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
                     .setLngLat(act.coords)
@@ -142,7 +139,7 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
                 });
             }
 
-            // Fit bounds to all markers — delayed on first draw to let fly-in finish
+            // Fit bounds — delayed on first draw
             if (coords.length > 1) {
                 const bounds = coords.reduce(
                     (b, c) => b.extend(c as [number, number]),
@@ -151,25 +148,46 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
                 const isFirstDraw = !sourceAddedRef.current;
                 const fitDelay = isFirstDraw ? 6600 : 600;
                 setTimeout(() => {
-                    map.fitBounds(bounds, { padding: 80, maxZoom: 14, duration: 1200, pitch: 30 });
+                    if (mapRef.current) {
+                        map.fitBounds(bounds, { padding: 80, maxZoom: 14, duration: 1200, pitch: 30 });
+                    }
                 }, fitDelay);
             }
-
         };
 
         if (map.isStyleLoaded()) {
             sourceAddedRef.current = true;
-            draw();
+            drawMarkers();
         } else {
-            map.once('load', () => { sourceAddedRef.current = true; draw(); });
+            map.once('load', () => {
+                sourceAddedRef.current = true;
+                drawMarkers();
+            });
         }
-    }, [activities, hoveredId]);
+    }, [activities]);
+
+    // ── 2. Update Hover Classes without recreating markers ──────────────
+    useEffect(() => {
+        markersRef.current.forEach(marker => {
+            const el = marker.getElement();
+            const id = Number(el.dataset.id);
+            if (id === hoveredId) {
+                el.classList.add('travault-map-pin--hovered');
+            } else {
+                el.classList.remove('travault-map-pin--hovered');
+            }
+        });
+    }, [hoveredId]);
 
     return (
         <div className="imap-root" style={{ position: 'relative', width: '100%', height: '100%' }}>
             <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
             {popupActivity && (
-                <PlacePopup activity={popupActivity} onClose={() => setPopupActivity(null)} />
+                <PlacePopup
+                    activity={popupActivity}
+                    index={popupIndex}
+                    onClose={() => setPopupActivity(null)}
+                />
             )}
         </div>
     );

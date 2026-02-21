@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import IntroSequence from '../components/IntroSequence';
 import MapboxBackground from '../components/MapboxBackground';
 import TravelLoader from '../components/TravelLoader';
+import TripWizard from '../components/TripWizard';
 
 const SUGGESTIONS = [
     'Trip to Chennai from Oct 2-4',
@@ -94,52 +95,17 @@ export default function LandingPage() {
     const [showIntro, setShowIntro] = useState(() => !_introShown);
 
     const [onboardingFinished, setOnboardingFinished] = useState(false);
-    const [query, setQuery] = useState('');
-    const [isListening, setIsListening] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
-    const inputRef = useRef<HTMLInputElement>(null);
-    const recognitionRef = useRef<any>(null);
-    const placeholder = useCyclingPlaceholder(SUGGESTIONS);
 
-    useEffect(() => {
-        const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-        if (SR) {
-            const rec = new SR();
-            rec.continuous = false;
-            rec.interimResults = true;
-            rec.lang = 'en-IN';
-            rec.onresult = (e: any) => {
-                const transcript = Array.from(e.results as any[])
-                    .map((r: any) => r[0].transcript)
-                    .join('');
-                setQuery(transcript);
-            };
-            rec.onend = () => setIsListening(false);
-            recognitionRef.current = rec;
-        }
-    }, []);
-
-    const toggleVoice = () => {
-        const rec = recognitionRef.current;
-        if (!rec) return;
-        if (isListening) { rec.stop(); setIsListening(false); }
-        else { rec.start(); setIsListening(true); }
-    };
-
-    const handleGenerate = async () => {
-        const trimmed = query.trim();
-        if (!trimmed) { setError('Please describe your trip first.'); inputRef.current?.focus(); return; }
+    const handleGenerate = async (query: string) => {
         setError('');
         setIsLoading(true);
-        sessionStorage.setItem('travault_query', trimmed);
-        // Extended loading time to show the premium globe loader
+        sessionStorage.setItem('travaultQuery', query);
         await new Promise(r => setTimeout(r, 2200));
         setIsLoading(false);
         navigate('/itinerary');
     };
-
-    const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') handleGenerate(); };
 
     const handleOnboardingFinish = (data: { fullName: string; preference: string }) => {
         // Mark as shown for this page-load (in-memory, not storage)
@@ -163,7 +129,7 @@ export default function LandingPage() {
                 </div>
             )}
 
-            {/* â”€â”€ Mapbox dark map underlay (fixed, blurred, dimmed) â”€â”€ */}
+            {/* ── Mapbox dark map underlay (fixed, blurred, dimmed) ── */}
             <MapboxBackground />
             {/* Gradient overlay keeps UI text readable */}
             <div className="landing-bg" />
@@ -196,7 +162,7 @@ export default function LandingPage() {
                 </div>
             </header>
 
-            {/* â”€â”€ Hero â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+            {/* ── Hero ─────────────────────────────────────────────────── */}
             <main className="landing-main">
                 <div className="hero-wrapper">
 
@@ -213,77 +179,14 @@ export default function LandingPage() {
                     </h1>
 
                     <p className="hero-sub">
-                        Describe where you want to go. TRAVAULT builds a smart itinerary that
-                        automatically adapts to weather, crowds &amp; delays - keeping you on
-                        track without manual replanning.
+                        Pick your cities, dates &amp; style — TRAVAULT builds a smart itinerary
+                        that adapts to weather, crowds &amp; delays in real-time.
                     </p>
 
-                    {/* â”€â”€ Glassmorphism Input Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-                    <div className={`glass-card ${isListening ? 'glass-card--listening' : ''}`}>
-                        <div className="glass-inner">
-                            <span className="input-plane">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                                    <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"
-                                        fill="#00c9ff" opacity="0.9" />
-                                </svg>
-                            </span>
+                    {/* ── Trip Wizard ─────────────────────────────────── */}
+                    <TripWizard onGenerate={handleGenerate} isLoading={isLoading} />
 
-                            <input
-                                ref={inputRef}
-                                type="text"
-                                className="trip-input"
-                                value={query}
-                                onChange={e => { setQuery(e.target.value); setError(''); }}
-                                onKeyDown={handleKeyDown}
-                                placeholder={placeholder || 'Describe your trip...'}
-                                autoComplete="off"
-                                spellCheck={false}
-                            />
-
-                            {/* Voice btn */}
-                            <button
-                                className={`voice-btn ${isListening ? 'voice-btn--active' : ''}`}
-                                onClick={toggleVoice}
-                                title={isListening ? 'Stop' : 'Speak your trip'}
-                                type="button"
-                            >
-                                {isListening ? <MicOnIcon /> : <MicOffIcon />}
-                            </button>
-
-                            {/* Generate btn */}
-                            <button
-                                className={`generate-btn ${isLoading ? 'generate-btn--loading' : ''}`}
-                                onClick={handleGenerate}
-                                disabled={isLoading}
-                                type="button"
-                            >
-                                {isLoading
-                                    ? <span className="btn-spinner" />
-                                    : <><span>Generate Plan</span><ArrowIcon /></>
-                                }
-                            </button>
-                        </div>
-
-                        {error && <p className="input-error">{error}</p>}
-
-
-                        {/* Suggestion chips */}
-                        <div className="suggestions">
-                            <span className="suggestions-label">Try â†’</span>
-                            {SUGGESTIONS.map(s => (
-                                <button
-                                    key={s}
-                                    className="chip"
-                                    onClick={() => { setQuery(s); inputRef.current?.focus(); }}
-                                    type="button"
-                                >
-                                    {s}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* â”€â”€ Duotone Feature Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+                    {/* ── Duotone Feature Cards ──────────────────────────── */}
                     <div className="feature-grid">
                         {FEATURES.map(f => (
                             <div key={f.label} className="feature-card">
