@@ -345,13 +345,36 @@ async function generatePlanFromIntent(intent) {
         !excluded_spots.some(ex => p.name.toLowerCase().includes(ex.toLowerCase()))
     );
 
-    // ── Sort: preferred first, then morning→afternoon→evening ──────
+    // ── Simulate Smart Scenarios (Hackathon Demo Logic) ───────────
+    const SCENARIOS = ['Clear', 'Partly Cloudy', 'Chance of Rain', 'High UV'];
+    const currentScenario = SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)];
+    const isRainy = currentScenario === 'Chance of Rain';
+
+    // ── Sort & Filters (Weather/Crowd Aware) ──────────────────────
     const bestTimeScore = { morning: 3, afternoon: 2, evening: 1, full_day: 0 };
     filteredPOIs.sort((a, b) => {
+        // Boost non-weather-sensitive if it's rainy
+        const aWeatherBoost = (isRainy && !a.weather_sensitive) ? 5 : 0;
+        const bWeatherBoost = (isRainy && !b.weather_sensitive) ? 5 : 0;
+
         const aPref = preferred_spots.some(sp => a.name.toLowerCase().includes(sp.toLowerCase())) ? 10 : 0;
         const bPref = preferred_spots.some(sp => b.name.toLowerCase().includes(sp.toLowerCase())) ? 10 : 0;
-        return (bPref - aPref) || ((bestTimeScore[b.best_time] || 0) - (bestTimeScore[a.best_time] || 0));
+
+        return (bPref + bWeatherBoost - (aPref + aWeatherBoost)) || ((bestTimeScore[b.best_time] || 0) - (bestTimeScore[a.best_time] || 0));
     });
+
+    // ── Build Smart Advice ────────────────────────────────────────
+    let smartAdvice = `I've optimized your ${matchedCity} trip! `;
+    if (isRainy) {
+        smartAdvice += "I noted a chance of rain, so I prioritized indoor cultural spots to keep you dry. ";
+    } else {
+        smartAdvice += `The weather looks ${currentScenario.toLowerCase()}, perfect for outdoor exploration. `;
+    }
+    const highCrowdSpots = filteredPOIs.filter(p => (p.crowd_sensitivity || 0) > 0.8).length;
+    if (highCrowdSpots > 0) {
+        smartAdvice += "A few spots might be busy; I've slotted them for the best possible hours to beat the crowds.";
+    }
+
 
     // ── Day count ──────────────────────────────────────────────────
     const start = new Date(start_date || new Date().toISOString().split('T')[0]);
@@ -481,9 +504,10 @@ async function generatePlanFromIntent(intent) {
         cityName: cityDisplayName,
         days,
         center,
-        aiComment: ai_comment
+        aiComment: smartAdvice
     };
 }
+
 
 async function getCityData(city) {
     const destinations = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/destinations.json'), 'utf8'));

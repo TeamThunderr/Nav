@@ -59,7 +59,25 @@ export default function ItineraryTimeline({ activities, hoveredId, onHover, onEd
                             </button>
                         </div>
                         <div className="timeline-name">{act.name}</div>
+
+                        {/* Smart Insights Row */}
+                        {(act.weather_sensitive || (act.crowd_sensitivity ?? 0) > 0.7) && (
+                            <div className="timeline-insights">
+                                {act.weather_sensitive && (
+                                    <span className="insight-badge insight-badge--weather" title="Weather Sensitive">
+                                        🌧️ Weather Sensitive
+                                    </span>
+                                )}
+                                {(act.crowd_sensitivity ?? 0) > 0.7 && (
+                                    <span className="insight-badge insight-badge--crowd" title="High Crowd Density">
+                                        👥 High Crowds
+                                    </span>
+                                )}
+                            </div>
+                        )}
+
                         <div className="timeline-desc">{act.description}</div>
+
                     </div>
                 </div>
             ))}
