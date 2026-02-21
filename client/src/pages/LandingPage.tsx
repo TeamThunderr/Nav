@@ -2,6 +2,7 @@
 import { useNavigate } from 'react-router-dom';
 import IntroSequence from '../components/IntroSequence';
 import MapboxBackground from '../components/MapboxBackground';
+import TravelLoader from '../components/TravelLoader';
 
 const SUGGESTIONS = [
     'Trip to Chennai from Oct 2-4',
@@ -85,12 +86,13 @@ const FEATURES = [
 ];
 
 // â”€â”€ Main Landing Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Module-level flag: resets on every browser refresh, persists during SPA nav
+let _introShown = false;
+
 export default function LandingPage() {
     const navigate = useNavigate();
-    const [showIntro, setShowIntro] = useState(() => {
-        // Only show once per session to avoid annoying the user on every internal nav
-        return !sessionStorage.getItem('onboarding_complete');
-    });
+    const [showIntro, setShowIntro] = useState(() => !_introShown);
+
     const [onboardingFinished, setOnboardingFinished] = useState(false);
     const [query, setQuery] = useState('');
     const [isListening, setIsListening] = useState(false);
@@ -131,7 +133,8 @@ export default function LandingPage() {
         setError('');
         setIsLoading(true);
         sessionStorage.setItem('travault_query', trimmed);
-        await new Promise(r => setTimeout(r, 900));
+        // Extended loading time to show the premium globe loader
+        await new Promise(r => setTimeout(r, 2200));
         setIsLoading(false);
         navigate('/itinerary');
     };
@@ -139,8 +142,8 @@ export default function LandingPage() {
     const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') handleGenerate(); };
 
     const handleOnboardingFinish = (data: { fullName: string; preference: string }) => {
-        // Save to session so it doesn't repeat
-        sessionStorage.setItem('onboarding_complete', 'true');
+        // Mark as shown for this page-load (in-memory, not storage)
+        _introShown = true;
         sessionStorage.setItem('user_profile', JSON.stringify(data));
 
         // Trigger exit animation
@@ -263,6 +266,7 @@ export default function LandingPage() {
 
                         {error && <p className="input-error">{error}</p>}
 
+
                         {/* Suggestion chips */}
                         <div className="suggestions">
                             <span className="suggestions-label">Try â†’</span>
@@ -294,6 +298,8 @@ export default function LandingPage() {
 
                 </div>
             </main>
+
+            <TravelLoader isVisible={isLoading} message="Architecting your perfect journey" />
         </div>
     );
 }

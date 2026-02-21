@@ -5,6 +5,7 @@ interface ProfileData {
     fullName: string;
     username: string;
     preference: 'budget' | 'balanced' | 'premium';
+    travelType: 'solo' | 'couple' | 'friends' | 'family';
 }
 
 const PREFERENCES = {
@@ -28,6 +29,14 @@ const PREFERENCES = {
     }
 };
 
+const TRAVEL_TYPES = {
+    solo: { label: 'Solo Explorer', icon: '🧳', desc: 'Free-spirited solo adventure' },
+    couple: { label: 'Couple Getaway', icon: '💑', desc: 'Romantic moments together' },
+    friends: { label: 'Friends Trip', icon: '🎉', desc: 'Fun adventures with your crew' },
+    family: { label: 'Family Vacation', icon: '🏠', desc: 'Creating memories with loved ones' },
+};
+
+
 export default function ProfilePage() {
     const navigate = useNavigate();
     const [isEditing, setIsEditing] = useState(false);
@@ -37,7 +46,8 @@ export default function ProfilePage() {
     const [profile, setProfile] = useState<ProfileData>({
         fullName: 'smith',
         username: 'smith',
-        preference: 'premium'
+        preference: 'premium',
+        travelType: 'solo' as const,
     });
 
     // Temp state for editing
@@ -59,7 +69,8 @@ export default function ProfilePage() {
             setProfile({
                 fullName: '',
                 username: '',
-                preference: 'balanced'
+                preference: 'balanced',
+                travelType: 'solo',
             });
         }
     };
@@ -106,6 +117,16 @@ export default function ProfilePage() {
                             </div>
                         </div>
 
+                        <div className="membership-card" style={{ marginTop: '10px', background: 'rgba(255,255,255,0.04)' }}>
+                            <div className="membership-inner">
+                                <span className="m-icon">{TRAVEL_TYPES[profile.travelType].icon}</span>
+                                <div className="m-text">
+                                    <span className="m-label">TRAVEL STYLE</span>
+                                    <span className="m-value">{TRAVEL_TYPES[profile.travelType].label}</span>
+                                </div>
+                            </div>
+                        </div>
+
                         {!isEditing && (
                             <div className="sidebar-actions">
                                 <button className="p-btn p-btn-primary" onClick={() => { setEditForm({ ...profile }); setIsEditing(true); }}>
@@ -145,7 +166,30 @@ export default function ProfilePage() {
                                         </div>
                                     </div>
 
-                                    <div className="preference-selector">
+                                    <div className="preference-selector" style={{ marginTop: '16px' }}>
+                                        <label>Travel Type</label>
+                                        <div className="modern-pref-grid">
+                                            {(Object.entries(TRAVEL_TYPES) as [keyof typeof TRAVEL_TYPES, typeof TRAVEL_TYPES.solo][]).map(([key, item]) => (
+                                                <button
+                                                    key={key}
+                                                    className={`modern-pref-card ${editForm.travelType === key ? 'selected' : ''}`}
+                                                    onClick={() => setEditForm({ ...editForm, travelType: key })}
+                                                >
+                                                    <div className="card-selection-glow" />
+                                                    <span className="card-icon">{item.icon}</span>
+                                                    <div className="card-info">
+                                                        <span className="card-label">{item.label}</span>
+                                                        <span className="card-desc">{item.desc}</span>
+                                                    </div>
+                                                    <div className="card-radio">
+                                                        <div className="radio-inner" />
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="preference-selector" style={{ marginTop: '16px' }}>
                                         <label>How should your journey feel?</label>
                                         <div className="modern-pref-grid">
                                             {(Object.entries(PREFERENCES) as [keyof typeof PREFERENCES, typeof PREFERENCES.budget][]).map(([key, item]) => (
@@ -194,8 +238,15 @@ export default function ProfilePage() {
                                     <div className="info-tile tile-accent" style={{ '--accent-color': PREFERENCES[profile.preference].color } as any}>
                                         <div className="tile-icon">{PREFERENCES[profile.preference].icon}</div>
                                         <div className="tile-content">
-                                            <span className="tile-label">Travel Soulmate</span>
+                                            <span className="tile-label">Travel Preference</span>
                                             <span className="tile-value">{PREFERENCES[profile.preference].label}</span>
+                                        </div>
+                                    </div>
+                                    <div className="info-tile">
+                                        <div className="tile-icon">{TRAVEL_TYPES[profile.travelType].icon}</div>
+                                        <div className="tile-content">
+                                            <span className="tile-label">Travel Style</span>
+                                            <span className="tile-value">{TRAVEL_TYPES[profile.travelType].label}</span>
                                         </div>
                                     </div>
                                     <div className="info-tile tile-wide">

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 
 interface Props {
-    onFinish: (data: { fullName: string; preference: string }) => void;
+    onFinish: (data: { fullName: string; preference: string; travelType: string }) => void;
 }
 
 type Phase = 'globe' | 'title' | 'profile';
@@ -52,7 +52,7 @@ const TOURIST_SPOTS = [
 export default function IntroSequence({ onFinish }: Props) {
     const [phase, setPhase] = useState<Phase>('globe');
     const [currentSpot, setCurrentSpot] = useState(0);
-    const [formData, setFormData] = useState({ fullName: '', preference: 'balanced' });
+    const [formData, setFormData] = useState({ fullName: '', preference: 'balanced', travelType: 'solo' as 'solo' | 'couple' | 'friends' | 'family' });
 
     useEffect(() => {
         if (phase === 'globe') {
@@ -157,6 +157,24 @@ export default function IntroSequence({ onFinish }: Props) {
                                 placeholder="e.g. Smith"
                                 autoFocus
                             />
+                        </div>
+
+                        <div className="intro-input-group">
+                            <label>Travel Type</label>
+                            <div className="intro-pref-options intro-travel-type">
+                                <button type="button" className={formData.travelType === 'solo' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'solo' })}>
+                                    🧳 Solo
+                                </button>
+                                <button type="button" className={formData.travelType === 'couple' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'couple' })}>
+                                    💑 Couple
+                                </button>
+                                <button type="button" className={formData.travelType === 'friends' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'friends' })}>
+                                    🎉 Friends
+                                </button>
+                                <button type="button" className={formData.travelType === 'family' ? 'active' : ''} onClick={() => setFormData({ ...formData, travelType: 'family' })}>
+                                    🏠 Family
+                                </button>
+                            </div>
                         </div>
 
                         <div className="intro-input-group">
