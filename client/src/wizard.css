@@ -1,0 +1,797 @@
+/* =========================================================
+   WIZARD TRIP PLANNER — Premium Step-by-Step UX
+   ========================================================= */
+
+/* Root container */
+.wiz-root {
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+    position: relative;
+}
+
+/* Glass card */
+.wiz-card {
+    background: rgba(8, 12, 24, 0.88);
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 24px;
+    box-shadow:
+        0 32px 80px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(0, 201, 255, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+    padding: 28px 28px 20px;
+}
+
+/* Progress header */
+.wiz-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 24px;
+    position: relative;
+}
+
+.wiz-progress-track {
+    flex: 1;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.wiz-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #00c9ff, #34d399);
+    border-radius: 2px;
+    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.wiz-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.35);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: default;
+    font-family: var(--font);
+    flex-shrink: 0;
+    transition: all 0.25s ease;
+}
+
+.wiz-dot--active {
+    border-color: var(--accent);
+    background: rgba(0, 201, 255, 0.15);
+    color: var(--accent);
+    box-shadow: 0 0 12px rgba(0, 201, 255, 0.3);
+}
+
+.wiz-dot--done {
+    border-color: #34d399;
+    background: rgba(52, 211, 153, 0.15);
+    color: #34d399;
+    cursor: pointer;
+}
+
+/* Body animation */
+.wiz-body {
+    min-height: 320px;
+}
+
+.wiz-body--enter {
+    animation: wiz-slide-in 0.28s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.wiz-body--exit-left {
+    animation: wiz-exit-left 0.22s ease both;
+}
+
+.wiz-body--exit-right {
+    animation: wiz-exit-right 0.22s ease both;
+}
+
+@keyframes wiz-slide-in {
+    from {
+        opacity: 0;
+        transform: translateX(24px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes wiz-exit-left {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateX(-24px);
+    }
+}
+
+@keyframes wiz-exit-right {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateX(24px);
+    }
+}
+
+/* Question header */
+.wiz-step {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.wiz-question {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wiz-step-num {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    opacity: 0.75;
+}
+
+.wiz-question h2 {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.25;
+    margin: 0;
+}
+
+.wiz-question-wave {
+    font-size: 18px;
+}
+
+.wiz-question p {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin: 0;
+}
+
+/* City search */
+.wiz-city-search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 12px;
+    padding: 9px 14px;
+    color: var(--muted);
+}
+
+.wiz-city-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 13px;
+    font-family: var(--font);
+}
+
+.wiz-city-input::placeholder {
+    color: var(--muted);
+}
+
+.wiz-clear {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 13px;
+    padding: 0;
+    line-height: 1;
+}
+
+.wiz-city-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 7px;
+    max-height: 240px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.08) transparent;
+}
+
+.wiz-city-chip {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    text-align: left;
+    color: var(--text);
+    font-family: var(--font);
+    position: relative;
+}
+
+.wiz-city-chip:hover {
+    background: rgba(0, 201, 255, 0.08);
+    border-color: rgba(0, 201, 255, 0.22);
+    transform: translateY(-1px);
+}
+
+.wiz-city-chip--active {
+    background: rgba(0, 201, 255, 0.12);
+    border-color: rgba(0, 201, 255, 0.4);
+    box-shadow: 0 0 16px rgba(0, 201, 255, 0.1);
+}
+
+.wiz-city-chip--custom {
+    border-style: dashed;
+    border-color: rgba(0, 201, 255, 0.2);
+    color: var(--accent);
+}
+
+.wiz-city-emoji {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.wiz-city-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    flex: 1;
+    min-width: 0;
+}
+
+.wiz-city-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wiz-city-tag {
+    font-size: 10px;
+    color: var(--muted);
+}
+
+.wiz-tick {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    font-size: 10px;
+    color: var(--accent);
+    font-weight: 800;
+}
+
+/* Duration */
+.wiz-duration-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.wiz-dur-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 12px 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    color: var(--text);
+    font-family: var(--font);
+}
+
+.wiz-dur-chip:hover {
+    background: rgba(0, 201, 255, 0.08);
+    border-color: rgba(0, 201, 255, 0.2);
+    transform: translateY(-2px);
+}
+
+.wiz-dur-chip--active {
+    background: rgba(0, 201, 255, 0.14);
+    border-color: rgba(0, 201, 255, 0.45);
+    box-shadow: 0 4px 16px rgba(0, 201, 255, 0.12);
+}
+
+.wiz-dur-emoji {
+    font-size: 20px;
+}
+
+.wiz-dur-label {
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.wiz-dur-sub {
+    font-size: 10px;
+    color: var(--muted);
+}
+
+.wiz-date-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    padding: 12px 16px;
+}
+
+.wiz-date-box {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wiz-date-box label {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.wiz-date-box input[type="date"] {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    font-family: var(--font);
+    color-scheme: dark;
+    cursor: pointer;
+    width: 100%;
+}
+
+.wiz-date-arrow {
+    font-size: 16px;
+    color: var(--accent);
+    flex-shrink: 0;
+    opacity: 0.7;
+}
+
+/* Vibe */
+.wiz-vibe-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+}
+
+.wiz-vibe-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 12px 6px 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    color: var(--text);
+    font-family: var(--font);
+    position: relative;
+}
+
+.wiz-vibe-card:hover {
+    background: rgba(0, 201, 255, 0.07);
+    border-color: rgba(0, 201, 255, 0.18);
+    transform: translateY(-2px);
+}
+
+.wiz-vibe-card--active {
+    background: rgba(0, 201, 255, 0.13);
+    border-color: rgba(0, 201, 255, 0.45);
+    box-shadow: 0 4px 18px rgba(0, 201, 255, 0.12);
+}
+
+.wiz-vibe-emoji {
+    font-size: 22px;
+}
+
+.wiz-vibe-label {
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.wiz-vibe-sub {
+    font-size: 9.5px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.3;
+}
+
+.wiz-vibe-check {
+    position: absolute;
+    top: 5px;
+    right: 7px;
+    font-size: 9px;
+    color: var(--accent);
+    font-weight: 800;
+}
+
+/* Travellers & Budget */
+.wiz-section-label {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.wiz-traveller-row {
+    display: flex;
+    gap: 8px;
+}
+
+.wiz-traveller-chip {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 11px 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text);
+    font-family: var(--font);
+    transition: all 0.16s ease;
+}
+
+.wiz-traveller-chip span:first-child {
+    font-size: 20px;
+}
+
+.wiz-traveller-chip:hover {
+    background: rgba(0, 201, 255, 0.08);
+    border-color: rgba(0, 201, 255, 0.2);
+}
+
+.wiz-traveller-chip--active {
+    background: rgba(0, 201, 255, 0.13);
+    border-color: rgba(0, 201, 255, 0.42);
+    color: var(--accent);
+}
+
+.wiz-extra-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+}
+
+.wiz-extra-label {
+    font-size: 12px;
+    color: var(--muted);
+    flex: 1;
+}
+
+.wiz-cnt-btn {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 300;
+    cursor: pointer;
+    font-family: var(--font);
+    transition: all 0.15s ease;
+}
+
+.wiz-cnt-btn:hover {
+    background: rgba(0, 201, 255, 0.12);
+    color: var(--accent);
+}
+
+.wiz-cnt-val {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    min-width: 32px;
+    text-align: center;
+}
+
+.wiz-budget-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+}
+
+.wiz-budget-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 11px 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    color: var(--text);
+    font-family: var(--font);
+    position: relative;
+}
+
+.wiz-budget-chip:hover {
+    background: rgba(52, 211, 153, 0.07);
+    border-color: rgba(52, 211, 153, 0.2);
+    transform: translateY(-2px);
+}
+
+.wiz-budget-chip--active {
+    background: rgba(52, 211, 153, 0.13);
+    border-color: rgba(52, 211, 153, 0.45);
+    box-shadow: 0 4px 16px rgba(52, 211, 153, 0.1);
+}
+
+.wiz-budget-emoji {
+    font-size: 22px;
+}
+
+.wiz-budget-label {
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.wiz-budget-range {
+    font-size: 9.5px;
+    color: var(--muted);
+    text-align: center;
+}
+
+.wiz-budget-check {
+    position: absolute;
+    top: 5px;
+    right: 7px;
+    font-size: 9px;
+    color: #34d399;
+    font-weight: 800;
+}
+
+/* Navigation bar */
+.wiz-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 18px;
+    margin-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.wiz-back-btn {
+    padding: 9px 18px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: var(--font);
+    transition: all 0.15s ease;
+}
+
+.wiz-back-btn:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.2);
+    color: var(--text);
+}
+
+.wiz-back-btn:disabled {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.wiz-dot-row {
+    display: flex;
+    gap: 5px;
+}
+
+.wiz-mini-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+    transition: all 0.25s ease;
+}
+
+.wiz-mini-dot--active {
+    width: 16px;
+    border-radius: 3px;
+    background: var(--accent);
+}
+
+.wiz-mini-dot--done {
+    background: #34d399;
+}
+
+.wiz-next-btn {
+    padding: 10px 22px;
+    background: linear-gradient(135deg, rgba(0, 201, 255, 0.18), rgba(0, 201, 255, 0.06));
+    border: 1px solid rgba(0, 201, 255, 0.3);
+    border-radius: 10px;
+    color: var(--accent);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--font);
+    transition: all 0.18s ease;
+}
+
+.wiz-next-btn:hover {
+    background: linear-gradient(135deg, rgba(0, 201, 255, 0.28), rgba(0, 201, 255, 0.12));
+    box-shadow: 0 0 20px rgba(0, 201, 255, 0.2);
+    transform: translateX(2px);
+}
+
+.wiz-next-btn--dim {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.wiz-plan-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 24px;
+    background: linear-gradient(135deg, #00c9ff 0%, #0096c7 100%);
+    border: none;
+    border-radius: 12px;
+    color: #000;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: var(--font);
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 20px rgba(0, 201, 255, 0.35);
+    letter-spacing: -0.01em;
+}
+
+.wiz-plan-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0, 201, 255, 0.5);
+    background: linear-gradient(135deg, #1ad4ff 0%, #00b0e8 100%);
+}
+
+.wiz-plan-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.wiz-plan-btn--loading {
+    gap: 10px;
+}
+
+.wiz-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(0, 0, 0, 0.2);
+    border-top-color: rgba(0, 0, 0, 0.8);
+    border-radius: 50%;
+    animation: wiz-spin 0.65s linear infinite;
+    flex-shrink: 0;
+}
+
+@keyframes wiz-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Summary pill */
+.wiz-summary-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 10px 18px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 40px;
+    font-size: 12.5px;
+    color: var(--text);
+    animation: wiz-fadein 0.35s ease;
+    line-height: 1;
+}
+
+.wiz-pill-sep {
+    color: rgba(255, 255, 255, 0.2);
+}
+
+.wiz-pill-go {
+    margin-left: auto;
+    padding: 6px 16px;
+    background: linear-gradient(135deg, #00c9ff, #0096c7);
+    border: none;
+    border-radius: 20px;
+    color: #000;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: var(--font);
+    transition: all 0.15s ease;
+}
+
+.wiz-pill-go:hover {
+    box-shadow: 0 0 16px rgba(0, 201, 255, 0.4);
+}
+
+@keyframes wiz-fadein {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+    .wiz-card {
+        padding: 20px 16px 16px;
+        border-radius: 18px;
+    }
+
+    .wiz-city-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .wiz-vibe-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    .wiz-duration-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .wiz-question h2 {
+        font-size: 17px;
+    }
+}

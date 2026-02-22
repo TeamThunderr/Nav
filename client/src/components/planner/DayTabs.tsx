@@ -1,3 +1,5 @@
+import { motion } from 'framer-motion';
+
 interface Props {
     days: { label: string; date: string }[];
     active: number;
@@ -11,27 +13,35 @@ const CATEGORY_ICONS: Record<string, string> = {
     food: '🍽️',
     transit: '🚌',
     hotel: '🏨',
+    cultural: '🏛️',
+    nature: '🌿',
+    shopping: '🛍️',
 };
 
 export { CATEGORY_ICONS };
 
 export default function DayTabs({ days, active, onChange, lockedDays }: Props) {
     return (
-        <div className="day-tabs">
+        <div className="icp-day-tabs">
             {days.map((day, i) => {
-                const isLocked = lockedDays?.has(i) ?? false;
+                const isActive = active === i;
                 return (
-                    <button
+                    <motion.button
                         key={i}
-                        className={`day-tab${active === i ? ' day-tab--active' : ''}${isLocked ? ' day-tab--preview' : ''}`}
+                        className={`icp-day-tab${isActive ? ' icp-day-tab--active' : ''}`}
                         onClick={() => onChange(i)}
-                        title={isLocked ? 'Viewing as preview - complete current day to go live' : undefined}
+                        whileTap={{ scale: 0.95 }}
                     >
-                        <span className="day-tab-label">{day.label}</span>
-                        <span className="day-tab-date">
-                            {isLocked ? '🔒 Preview' : day.date}
-                        </span>
-                    </button>
+                        {isActive && (
+                            <motion.span
+                                className="icp-day-tab-bg"
+                                layoutId="active-day-bg"
+                                transition={{ type: 'spring', stiffness: 400, damping: 36 }}
+                            />
+                        )}
+                        <span className="icp-day-tab-label">{day.label}</span>
+                        <span className="icp-day-tab-date">{day.date}</span>
+                    </motion.button>
                 );
             })}
         </div>

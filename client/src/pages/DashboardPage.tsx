@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import TravelLoader from '../components/TravelLoader';
 
 interface Trip {
     id: string;
@@ -92,6 +95,13 @@ export default function DashboardPage() {
             default: return 'bg-slate-700/30 text-slate-400 border-slate-700';
         }
     };
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        // Simulate loading trips from a backend
+        const timer = setTimeout(() => setIsLoading(false), 1500);
+        return () => clearTimeout(timer);
+    }, []);
 
     return (
         <div className="min-h-screen bg-[#06080f] text-slate-200 p-4 md:p-10 font-sans selection:bg-cyan-500/30">
@@ -309,6 +319,8 @@ export default function DashboardPage() {
                     </div>
                 </div>
             </main>
+
+            <TravelLoader isVisible={isLoading} message="Synchronizing your global itineraries" />
         </div>
     );
 }

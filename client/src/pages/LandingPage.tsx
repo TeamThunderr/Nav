@@ -1,43 +1,10 @@
-﻿import { useState, useRef, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import IntroSequence from '../components/IntroSequence';
 import MapboxBackground from '../components/MapboxBackground';
-import ProfileButton from '../components/ProfileButton';
+import TravelLoader from '../components/TravelLoader';
+import TripWizard, { WizardProfile } from '../components/TripWizard';
 import { api } from '../services/api';
-
-const SUGGESTIONS = [
-    'Trip to Chennai from Feb 28-Mar 2',
-    'Weekend in Ooty from Mar 7-9',
-    'Mumbai city break Mar 12-14',
-    'Explore Jaipur from Mar 20-22',
-];
-
-// â”€â”€ Typewriter placeholder â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function useCyclingPlaceholder(items: string[], speed = 65, pause = 2200) {
-    const [text, setText] = useState('');
-    const [itemIdx, setItemIdx] = useState(0);
-    const [charIdx, setCharIdx] = useState(0);
-    const [deleting, setDeleting] = useState(false);
-
-    useEffect(() => {
-        const current = items[itemIdx];
-        const delay = deleting ? 28 : charIdx === current.length ? pause : speed;
-        const t = setTimeout(() => {
-            if (!deleting) {
-                if (charIdx < current.length) { setText(current.slice(0, charIdx + 1)); setCharIdx(c => c + 1); }
-                else setDeleting(true);
-            } else {
-                if (charIdx > 0) { setText(current.slice(0, charIdx - 1)); setCharIdx(c => c - 1); }
-                else { setDeleting(false); setItemIdx(i => (i + 1) % items.length); }
-            }
-        }, delay);
-        return () => clearTimeout(t);
-    }, [charIdx, deleting, itemIdx, items, speed, pause]);
-
-    return text;
-}
-
-
 
 // ── Feature icons (duotone style) ──────────────────────────────
 const FEATURES = [
@@ -86,127 +53,26 @@ const FEATURES = [
     },
 ];
 
-// ── Intent type ─────────────────────────────────────────────────
-interface TripIntent {
-    city: string | null;
-    start_date: string | null;
-    end_date: string | null;
-    group_type: string | null;
-    travel_style: string | null;
-    confidence: number;
-}
-
 // ── Main Landing Page ───────────────────────────────────────────
+// Module-level flag: resets on every browser refresh, persists during SPA nav
+let _introShown = false;
+
 export default function LandingPage() {
     const navigate = useNavigate();
     const [showIntro, setShowIntro] = useState(() => {
-        // Only show once per session to avoid annoying the user on every internal nav
         return !sessionStorage.getItem('onboarding_complete');
     });
     const [onboardingFinished, setOnboardingFinished] = useState(false);
-    const [query, setQuery] = useState('');
-    const [isListening, setIsListening] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [loadingMsg, setLoadingMsg] = useState('');
     const [error, setError] = useState('');
-    const inputRef = useRef<HTMLInputElement>(null);
-    const recognitionRef = useRef<any>(null);
-    const placeholder = useCyclingPlaceholder(SUGGESTIONS);
 
-    // ── Voice mic setup ─────────────────────────────────────────
-    useEffect(() => {
-        const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-        if (!SR) return;
-        const rec = new SR();
-        rec.continuous = false;
-        rec.interimResults = true;
-        rec.lang = 'en-IN';
-        rec.onresult = (e: any) => {
-            const transcript = Array.from(e.results as any[])
-                .map((r: any) => r[0].transcript)
-                .join('');
-            setQuery(transcript);
-        };
-        // When mic stops → auto-submit if we got something
-        rec.onend = () => {
-            setIsListening(false);
-            setQuery(prev => { void runGenerate(prev); return prev; });
-        };
-        recognitionRef.current = rec;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    const toggleVoice = () => {
-        const rec = recognitionRef.current;
-        if (!rec) { setError('Voice not supported in this browser. Use Chrome or Edge.'); return; }
-        if (isListening) { rec.stop(); setIsListening(false); }
-        else { setQuery(''); setError(''); rec.start(); setIsListening(true); }
-    };
-
-    // ── Core generate → parse intent → generate plan → navigate ─────────────────
-    const runGenerate = async (text: string) => {
-        const trimmed = text.trim();
-        if (!trimmed) { setError('Please describe your trip first.'); inputRef.current?.focus(); return; }
-        setError('');
-        setIsLoading(true);
-
-        try {
-            // Step 1: Ask Ollama to parse intent from the user's text
-            setLoadingMsg('🧠 Understanding your trip…');
-            let intent: TripIntent;
-            try {
-                const parsed = await api.parseIntent({ transcript: trimmed }) as { intent: TripIntent };
-                intent = parsed.intent;
-            } catch (parseErr) {
-                console.warn('[LandingPage] Intent parse failed, using minimal intent:', parseErr);
-                // Fallback: extract city from text as best guess
-                // Try to find a capitalized word (e.g., "Paris") or just the first word
-                const cityMatch = trimmed.match(/\b([A-Z][a-z]{2,})\b/) || trimmed.match(/\b([A-Za-z]{3,})\b/);
-                intent = {
-                    city: cityMatch ? cityMatch[1] : 'Chennai',
-                    start_date: null,
-                    end_date: null,
-                    group_type: null,
-                    travel_style: null,
-                    confidence: 0.3,
-                };
-            }
-
-
-            // Step 2: Generate full plan from POI data
-            setLoadingMsg('🗺️ Building your itinerary…');
-            const plan = await api.generatePlan(intent);
-
-            // Step 3: Store everything in sessionStorage
-            sessionStorage.setItem('travault_query', trimmed);
-            sessionStorage.setItem('travault_intent', JSON.stringify(intent));
-            sessionStorage.setItem('travault_plan', JSON.stringify(plan));
-
-            navigate('/itinerary');
-        } catch (err: any) {
-            console.error('[LandingPage] Failed to generate plan:', err);
-            setError(err?.message?.includes('not found')
-                ? `City not found. Try: Chennai, Ooty, Jaipur, Mumbai…`
-                : 'Something went wrong. Make sure the server and Ollama are running.'
-            );
-        } finally {
-            setIsLoading(false);
-            setLoadingMsg('');
-        }
-    };
-
-    const handleGenerate = () => void runGenerate(query);
-    const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') handleGenerate(); };
-
-    const handleOnboardingFinish = (data: { fullName: string; preference: string }) => {
-        // Save to session so it doesn't repeat
+    // Onboarding finish handler
+    const handleOnboardingFinish = (data: any) => {
         sessionStorage.setItem('onboarding_complete', 'true');
-        sessionStorage.setItem('user_profile', JSON.stringify(data));
-
-        // Trigger exit animation
+        sessionStorage.setItem('travault_profile', JSON.stringify(data));
+        sessionStorage.setItem('user_profile', JSON.stringify({ fullName: data.fullName, preference: data.budgetPreference }));
         setOnboardingFinished(true);
-
-        // Wait for exit animation to finish
         setTimeout(() => {
             setShowIntro(false);
         }, 1200);
@@ -220,7 +86,7 @@ export default function LandingPage() {
                 </div>
             )}
 
-            {/* â”€â”€ Mapbox dark map underlay (fixed, blurred, dimmed) â”€â”€ */}
+            {/* ── Mapbox dark map underlay (fixed, blurred, dimmed) ── */}
             <MapboxBackground />
             {/* Gradient overlay keeps UI text readable */}
             <div className="landing-bg" />
@@ -253,7 +119,7 @@ export default function LandingPage() {
                 </div>
             </header>
 
-            {/* â”€â”€ Hero â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+            {/* ── Hero ─────────────────────────────────────────────── */}
             <main className="landing-main">
                 <div className="hero-wrapper">
 
@@ -264,86 +130,41 @@ export default function LandingPage() {
 
                     <h1 className="hero-title">
                         Your trip,{' '}
-                        <span className="gradient-text">rewritten</span>
+                        <span className="gradient-text">reimagined</span>
                         <br />
                         in real-time.
                     </h1>
 
                     <p className="hero-sub">
-                        Describe where you want to go. TRAVAULT builds a smart itinerary that
-                        automatically adapts to weather, crowds &amp; delays - keeping you on
-                        track without manual replanning.
+                        Pick your cities, dates &amp; style — TRAVAULT builds a smart itinerary
+                        that adapts to weather, crowds &amp; delays in real-time.
                     </p>
 
-                    {/* â”€â”€ Glassmorphism Input Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-                    <div className={`glass-card ${isListening ? 'glass-card--listening' : ''}`}>
-                        <div className="glass-inner">
-                            <span className="input-plane">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                                    <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"
-                                        fill="#00c9ff" opacity="0.9" />
-                                </svg>
-                            </span>
+                    <TripWizard
+                        onGenerate={async (profile: WizardProfile) => {
+                            setError('');
+                            setIsLoading(true);
+                            try {
+                                setLoadingMsg('🧠 Personalising your plan…');
+                                const plan = await api.generateAIPlan(profile);
 
-                            <input
-                                ref={inputRef}
-                                type="text"
-                                className="trip-input"
-                                value={query}
-                                onChange={e => { setQuery(e.target.value); setError(''); }}
-                                onKeyDown={handleKeyDown}
-                                placeholder={isListening ? '🎙 Listening…' : (placeholder || 'Describe your trip…')}
-                                autoComplete="off"
-                                spellCheck={false}
-                                disabled={isLoading}
-                            />
-
-                            {/* Voice btn */}
-                            <button
-                                className={`voice-btn ${isListening ? 'voice-btn--active' : ''}`}
-                                onClick={toggleVoice}
-                                title={isListening ? 'Stop listening' : 'Speak your trip'}
-                                type="button"
-                                disabled={isLoading}
-                            >
-                                {isListening ? <MicOnIcon /> : <MicOffIcon />}
-                            </button>
-
-                            {/* Generate btn */}
-                            <button
-                                className={`generate-btn ${isLoading ? 'generate-btn--loading' : ''}`}
-                                onClick={handleGenerate}
-                                disabled={isLoading || isListening}
-                                type="button"
-                            >
-                                {isLoading
-                                    ? <><span className="btn-spinner" /><span style={{ fontSize: 12, opacity: 0.85 }}>{loadingMsg}</span></>
-                                    : <><span>Generate Plan</span><ArrowIcon /></>
-                                }
-                            </button>
-                        </div>
-
-                        {error && <p className="input-error">⚠ {error}</p>}
-
-                        {/* Suggestion chips */}
-                        <div className="suggestions">
-                            <span className="suggestions-label">Try â†’</span>
-                            {SUGGESTIONS.map(s => (
-                                <button
-                                    key={s}
-                                    className="chip"
-                                    onClick={() => { setQuery(s); inputRef.current?.focus(); }}
-                                    type="button"
-                                    disabled={isLoading}
-                                >
-                                    {s}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
+                                sessionStorage.setItem('travault_query', profile.destination);
+                                sessionStorage.setItem('travault_intent', JSON.stringify(profile));
+                                sessionStorage.setItem('travault_plan', JSON.stringify(plan));
+                                navigate('/itinerary');
+                            } catch (err: any) {
+                                console.error('[LandingPage] AI plan generation failed:', err);
+                                setError('Could not generate your plan. Please ensure the server and Ollama are running.');
+                            } finally {
+                                setIsLoading(false);
+                            }
+                        }}
+                        isLoading={isLoading}
+                    />
+                    {error && <p className="input-error" style={{ textAlign: 'center', marginTop: 16 }}>⚠ {error}</p>}
 
                     {/* Duotone Feature Cards */}
-                    <div className="feature-grid">
+                    <div className="feature-grid" style={{ marginTop: '40px' }}>
                         {FEATURES.map(f => (
                             <div key={f.label} className="feature-card">
                                 <div className="feature-icon">{f.icon}</div>
@@ -357,38 +178,8 @@ export default function LandingPage() {
 
                 </div>
             </main>
+
+            <TravelLoader isVisible={isLoading} message="Architecting your perfect journey" />
         </div>
     );
 }
-
-// â”€â”€ Icon Components â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function MicOffIcon() {
-    return (
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-            <line x1="12" y1="19" x2="12" y2="23" />
-            <line x1="8" y1="23" x2="16" y2="23" />
-        </svg>
-    );
-}
-
-function MicOnIcon() {
-    return (
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2" stroke="currentColor" fill="none" strokeWidth="1.8" />
-            <line x1="12" y1="19" x2="12" y2="23" stroke="currentColor" strokeWidth="1.8" />
-            <line x1="8" y1="23" x2="16" y2="23" stroke="currentColor" strokeWidth="1.8" />
-        </svg>
-    );
-}
-
-function ArrowIcon() {
-    return (
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="M5 12h14M12 5l7 7-7 7" />
-        </svg>
-    );
-}
-

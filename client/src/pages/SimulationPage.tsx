@@ -9,6 +9,7 @@ import type {
 } from '../data/tripControl.types';
 
 import LiveTimeline from '../components/simulation/LiveTimeline';
+import ReplanModal from '../components/simulation/ReplanModal';
 import SimulationMap from '../components/simulation/SimulationMap';
 import AIProposalModal from '../components/simulation/AIProposalModal';
 import DisruptionPanel from '../components/simulation/DisruptionPanel';
@@ -735,7 +736,6 @@ export default function SimulationPage() {
                     </svg>
                     Back
                 </button>
-
                 <div className="sim-topbar-title">
                     {dayStatus === 'live' ? (
                         <div className="sim-live-pill"><span className="sim-live-dot" />LIVE</div>
@@ -777,10 +777,10 @@ export default function SimulationPage() {
                 </button>
             </header>
 
-            {/* ── Body ────────────────────────────────────────────────────── */}
+            {/* ── Body ── */}
             <div className="sim-body">
 
-                {/* ── Sidebar ─────────────────────────────────────────── */}
+                {/* ── Left sidebar (wide) ── */}
                 <aside className="sim-sidebar">
 
                     {/* Journey Readiness — only if live & not yet confirmed & no start modal */}
@@ -830,9 +830,9 @@ export default function SimulationPage() {
                         </div>
                     </div>
 
-                    {/* Timeline */}
-                    <nav className="sim-timeline-section">
-                        <p className="sim-section-label">Real-time Timeline</p>
+                    {/* Live Timeline fills rest of sidebar */}
+                    <div className="sim-timeline-section">
+                        <div className="sim-section-label">Live Itinerary</div>
                         <div className="sim-timeline-scroll">
                             <LiveTimeline
                                 activities={currentActivities}
@@ -851,7 +851,7 @@ export default function SimulationPage() {
                     <VersionHistory versions={versions} />
                 </aside>
 
-                {/* ── Map ─────────────────────────────────────────────── */}
+                {/* ── Map ── */}
                 <main className="sim-map-panel">
                     <SimulationMap
                         allDays={displayDays}

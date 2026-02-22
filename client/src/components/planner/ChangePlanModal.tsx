@@ -26,24 +26,27 @@ export default function ChangePlanModal({ city, onClose, onAddPlace }: ChangePla
     }, [city]);
 
     return (
-        <div className="modal-overlay">
-            <div className="modal-content change-plan-modal">
-                <div className="modal-header">
+        <div className="modal-overlay" onClick={onClose}>
+            <div className="modal-content icp-modal" onClick={e => e.stopPropagation()}>
+                <div className="icp-modal-header">
                     <h2>Available Places in {city}</h2>
-                    <button className="close-btn" onClick={onClose}>×</button>
+                    <button className="icp-modal-close" onClick={onClose}>×</button>
                 </div>
-                <div className="modal-body">
+                <div className="icp-modal-body">
                     {isLoading ? (
-                        <div className="loader">Loading attractions...</div>
+                        <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
+                            <div style={{ width: 32, height: 32, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.1)', borderTopColor: '#00c9ff', animation: 'spin 1s linear infinite', margin: '0 auto 12px' }} />
+                            Loading attractions...
+                        </div>
                     ) : (
-                        <div className="attractions-grid">
+                        <div className="icp-attraction-grid">
                             {cityData?.top_attractions?.map((name: string) => (
-                                <div key={name} className="attraction-card">
-                                    <div className="attraction-info">
-                                        <h4>{name}</h4>
-                                        <p>{cityData.type}</p>
+                                <div key={name} className="icp-attraction-card">
+                                    <div>
+                                        <div className="icp-attraction-name">{name}</div>
+                                        <div className="icp-attraction-type">{cityData.type || 'Attraction'}</div>
                                     </div>
-                                    <button className="add-btn" onClick={() => onAddPlace(name)}>
+                                    <button className="icp-add-btn" onClick={() => onAddPlace(name)}>
                                         Add to Plan
                                     </button>
                                 </div>

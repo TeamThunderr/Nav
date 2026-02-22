@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import DayTabs from '../components/planner/DayTabs';
+import { AnimatePresence, motion } from 'framer-motion';
+import TravelLoader from '../components/TravelLoader';
+import { Activity } from '../data/mockItinerary';
 import ItineraryTimeline from '../components/planner/ItineraryTimeline';
 import ItineraryMap from '../components/planner/ItineraryMap';
 import ConfirmBar from '../components/planner/ConfirmBar';
@@ -9,293 +11,546 @@ import ChatSidebar from '../components/planner/ChatSidebar';
 import ChangePlanModal from '../components/planner/ChangePlanModal';
 import { api } from '../services/api';
 
-// Generic activity type from the API (replaces mockItinerary.Activity)
-interface Activity {
-    id: string;
-    name: string;
-    category: 'food' | 'attraction' | 'transit' | 'hotel';
-    time: string;
-    duration: string;
-    description: string;
-    coords: [number, number];
-    nearby_food?: string[];
-    nearby_accommodation?: string[];
-    weather_sensitive?: boolean;
-    crowd_sensitivity?: number;
+// --- Interfaces ---
+interface Day { label: string; date: string; theme?: string; activities: Activity[]; }
+interface CostEstimation {
+    transport_to_destination?: string;
+    stay_total?: string;
+    food_estimate?: string;
+    local_transport?: string;
+    entry_fees?: string;
+    buffer?: string;
+    estimated_total?: string;
 }
-
-interface Day {
-    label: string;
-    date: string;
-    fullDate: string;
-    activities: Activity[];
-}
-
 interface Itinerary {
     cityName: string;
     center: [number, number];
     days: Day[];
     aiComment?: string;
+    personalizedIntro?: string;
+    intro?: string;
+    cost_estimation?: CostEstimation;
+}
+interface WizardProfile { fullName: string; preference: string; travelType: string; }
+
+// --- Icons ---
+const TRAVEL_ICONS: Record<string, string> = { solo: '🧍', couple: '💑', friends: '🎉', family: '🏠', group: '👨‍👩‍👧' };
+
+// --- Helpers ---
+function Spinner() {
+    return <div style={{ width: 40, height: 40, borderRadius: '50%', border: '3px solid rgba(0,201,255,0.15)', borderTopColor: '#00c9ff', animation: 'spin 0.8s linear infinite' }} />;
 }
 
-// ── Loading Screen ────────────────────────────────────────────
 function LoadingScreen({ message }: { message: string }) {
     return (
-        <div className="planner-loading">
-            <div style={{ textAlign: 'center' }}>
-                <div style={{
-                    width: 48, height: 48, borderRadius: '50%',
-                    border: '3px solid rgba(0,201,255,0.2)',
-                    borderTopColor: '#00c9ff',
-                    animation: 'spin 0.8s linear infinite',
-                    margin: '0 auto 16px'
-                }} />
-                {message}
+        <div className="planner-loading" style={{ background: '#07090f' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+                <Spinner />
+                <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14 }}>{message}</span>
             </div>
         </div>
     );
 }
 
-// ── Error Screen ──────────────────────────────────────────────
 function ErrorScreen({ message, onRetry }: { message: string; onRetry: () => void }) {
     return (
-        <div className="planner-loading" style={{ flexDirection: 'column', gap: 16 }}>
-            <div style={{ color: '#ff6b6b', fontSize: 18, fontWeight: 700 }}>⚠️ Could not load plan</div>
-            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, maxWidth: 400, textAlign: 'center' }}>{message}</div>
-            <button
-                onClick={onRetry}
-                style={{
-                    marginTop: 8, padding: '10px 24px',
-                    background: 'linear-gradient(135deg, #009dcc, #00c9ff)',
-                    border: 'none', borderRadius: 10, color: '#fff',
-                    fontWeight: 700, cursor: 'pointer', fontSize: 14
-                }}
-            >
-                Retry
-            </button>
+        <div className="planner-loading" style={{ flexDirection: 'column', gap: 16, background: '#07090f' }}>
+            <div style={{ color: '#ff6b6b', fontSize: 18, fontWeight: 700 }}>⚠️ Couldn't load plan</div>
+            <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13, maxWidth: 380, textAlign: 'center' }}>{message}</div>
+            <button onClick={onRetry} className="pnr-retry-btn">Retry</button>
         </div>
     );
 }
 
+// --- Main Component ---
 export default function PlannerPage() {
     const navigate = useNavigate();
+    const rawQuery = sessionStorage.getItem('travault_query') ?? 'I want to visit Ooty for 3 days';
 
-    // Raw query from previous screen (voice input, text input etc.)
-    const rawQuery = sessionStorage.getItem('travault_query') ?? 'I want to visit Chennai for 2 days';
+    // -- State --
+    const [wizard, setWizard] = useState<WizardProfile>(() => {
+        try {
+            // Prefer the new WizardProfile from the AI wizard (stored as travault_intent)
+            const intent = sessionStorage.getItem('travault_intent');
+            if (intent) {
+                const parsed = JSON.parse(intent);
+                // New-style WizardProfile has destination + budget_level + travel_type
+                if (parsed.destination) {
+                    return {
+                        fullName: '',
+                        preference: parsed.budget_level || 'medium',
+                        travelType: parsed.travel_type || 'solo',
+                    };
+                }
+                // Legacy intent had city + travel_style
+                if (parsed.city) {
+                    return {
+                        fullName: '',
+                        preference: parsed.travel_style || 'balanced',
+                        travelType: parsed.group_type || 'solo',
+                    };
+                }
+            }
+            // Old separate travault_profile key
+            const r = sessionStorage.getItem('travault_profile');
+            if (r) return JSON.parse(r);
+        } catch { }
+        return { fullName: '', preference: 'balanced', travelType: 'solo' };
+    });
 
-    // ── All hooks declared at top level ──────────────────────────
     const [phase, setPhase] = useState<'parsing' | 'generating' | 'ready' | 'error'>('parsing');
     const [errorMsg, setErrorMsg] = useState('');
-
     const [itinerary, setItinerary] = useState<Itinerary | null>(null);
     const [currentIntent, setCurrentIntent] = useState<any>(null);
-
     const [activeDay, setActiveDay] = useState(0);
+    const [isTabLoading, setIsTabLoading] = useState(false);
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [isChangeModalOpen, setIsChangeModalOpen] = useState(false);
     const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
+    const [chatOpen, setChatOpen] = useState(false);
+    const [mode, setMode] = useState<'planning' | 'explore'>('planning');
+    const [showToast, setShowToast] = useState(false);
 
-    // ── Effect: load plan (from sessionStorage if pre-built, else re-fetch) ────
+    // -- User Centric Editable State — populated from WizardProfile --
+    const [cityName, setCityName] = useState('');
+    const [departureDate, setDepartureDate] = useState(() => {
+        try {
+            const intent = sessionStorage.getItem('travault_intent');
+            if (intent) {
+                const p = JSON.parse(intent);
+                if (p.start_date) return new Date(p.start_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+            }
+        } catch { }
+        return '';
+    });
+    const [returnDate, setReturnDate] = useState(() => {
+        try {
+            const intent = sessionStorage.getItem('travault_intent');
+            if (intent) {
+                const p = JSON.parse(intent);
+                if (p.end_date) return new Date(p.end_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+            }
+        } catch { }
+        return '';
+    });
+    const [travelersCount, setTravelersCount] = useState(1);
+    const [pace, setPace] = useState(() => {
+        try {
+            const intent = sessionStorage.getItem('travault_intent');
+            if (intent) {
+                const p = JSON.parse(intent);
+                return p.pace || 'balanced';
+            }
+        } catch { }
+        return 'balanced';
+    });
+
+    // -- Effects --
+    useEffect(() => {
+        if (mode === 'explore') {
+            setShowToast(true);
+            const t = setTimeout(() => setShowToast(false), 3000);
+            return () => clearTimeout(t);
+        }
+    }, [mode]);
+
     const loadPlan = async (query: string, existingIntent?: any) => {
         try {
             let intent = existingIntent;
-
-            if (!intent || !intent.city) {
-                // Step 1 — Ask Ollama to parse the user's query
+            if (!intent?.city) {
                 setPhase('parsing');
                 const parsed = await api.parseIntent({ transcript: query }) as any;
                 intent = parsed.intent;
                 sessionStorage.setItem('travault_intent', JSON.stringify(intent));
             }
-
             setCurrentIntent(intent);
             setPhase('generating');
 
-            // Step 2 — Generate plan from real JSON data using the parsed intent
+            // Enrichment logic (Improved: handles empty descriptions from optimized AI)
             const plan = await api.generatePlan(intent) as Itinerary;
-            setItinerary(plan);
-            setPhase('ready');
+            const enrichActivity = (a: any) => ({
+                ...a,
+                description: a.description || `Experience the best of ${a.title} in ${plan.cityName}. This ${a.category} is a must-visit.`,
+                why_this_now: a.why_this_now || `Perfect timing to enjoy the vibe of ${a.title} without the peak crowds.`,
+                guide: {
+                    history: `Discover the rich legacy of ${a.title}, a pivotal part of local culture.`,
+                    reasoning: `Selected to maximize your ${pace} pace while ensuring enough time for food and rest.`,
+                    tips: ['Wear comfortable shoes', 'Keep your camera ready', 'Stay hydrated'],
+                    nearby: ['Local Cafe', 'Scenic Viewpoint', 'Souvenir Shop'],
+                    nextStopTip: `The next stop is just a short 10-15 min transition away.`
+                }
+            });
 
+            const enrichedPlan: Itinerary = {
+                ...plan,
+                personalizedIntro: plan.intro || plan.personalizedIntro || `Here’s a ${plan.days.length}-day ${pace} ${intent.city} plan designed for a ${wizard.travelType} who enjoys ${wizard.preference} traveling.`,
+                days: plan.days.map(d => ({
+                    ...d,
+                    activities: d.activities.map(enrichActivity)
+                }))
+            };
+
+            setItinerary(enrichedPlan);
+            setCityName(enrichedPlan.cityName);
+            setPhase('ready');
         } catch (err: any) {
-            console.error('[PlannerPage] Failed to load plan:', err);
             setErrorMsg(err.message || 'Unknown error. Make sure Ollama is running.');
             setPhase('error');
         }
     };
 
     useEffect(() => {
-        // Check if LandingPage already built the plan (fast path)
         const stored = sessionStorage.getItem('travault_plan');
         const storedIntent = sessionStorage.getItem('travault_intent');
-
         if (stored) {
             try {
-                const plan = JSON.parse(stored) as Itinerary;
-                const intent = storedIntent ? JSON.parse(storedIntent) : null;
-                // Keep the plan in sessionStorage so the user can refresh without re-fetching.
-                // LandingPage overwrites it when the user starts a new trip.
-                setItinerary(plan);
-                setCurrentIntent(intent);
-                setPhase('ready');
-                return;
-            } catch {
-                // Corrupted data — fall through to re-fetch
-                sessionStorage.removeItem('travault_plan');
-            }
+                const p = JSON.parse(stored) as Itinerary;
+                setItinerary(p);
+                setCityName(p.cityName);
+                setCurrentIntent(storedIntent ? JSON.parse(storedIntent) : null);
+                setPhase('ready'); return;
+            } catch { sessionStorage.removeItem('travault_plan'); }
         }
-
-        // Fallback: re-run the full pipeline (user landed here directly without going through home)
-        const storedIntentObj = storedIntent ? JSON.parse(storedIntent) : null;
-        loadPlan(rawQuery, storedIntentObj?.city ? storedIntentObj : null);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        const si = storedIntent ? JSON.parse(storedIntent) : null;
+        loadPlan(rawQuery, si?.city ? si : null);
     }, []);
 
+    // -- Cost Calculation Logic --
+    // Prefer the AI-returned cost_estimation (in ₹) when available
+    const costBreakdown = useMemo(() => {
+        if (!itinerary) return { total: 0, stay: 0, food: 0, transport: 0, tickets: 0, raw: null };
 
-    // ── Chat sidebar handler — re-parses and re-generates ─────────
-    const handleUpdatePlan = async (newIntent: any) => {
+        const ce = itinerary.cost_estimation;
+        if (ce?.estimated_total) {
+            // Parse ₹ numbers from the AI cost strings
+            const parse = (s?: string) => {
+                if (!s) return 0;
+                const match = s.replace(/,/g, '').match(/[\d]+/);
+                return match ? parseInt(match[0], 10) : 0;
+            };
+            return {
+                total: parse(ce.estimated_total),
+                stay: parse(ce.stay_total),
+                food: parse(ce.food_estimate),
+                transport: parse(ce.local_transport) + parse(ce.transport_to_destination),
+                tickets: parse(ce.entry_fees),
+                raw: ce,
+            };
+        }
+
+        // Fallback: deterministic estimate in ₹
+        const daysCount = itinerary.days.length;
+        const multiplier = wizard.preference === 'low' || wizard.preference === 'budget' ? 0.6
+            : wizard.preference === 'high' || wizard.preference === 'premium' ? 2.5 : 1;
+
+        const stay = 1500 * daysCount * multiplier;
+        const food = 600 * daysCount * multiplier * travelersCount;
+        const transport = 500 * multiplier;
+        const tickets = 300 * multiplier * travelersCount;
+        const total = stay + food + transport + tickets;
+
+        return { total, stay, food, transport, tickets, raw: null };
+    }, [itinerary, wizard.preference, travelersCount]);
+
+    const handleUpdatePlan = async () => {
         setPhase('generating');
         try {
-            const plan = await api.generatePlan(newIntent) as Itinerary;
-            setItinerary(plan);
-            setCurrentIntent(newIntent);
+            const storedIntent = sessionStorage.getItem('travault_intent');
+            const profile = storedIntent ? JSON.parse(storedIntent) : null;
+
+            let plan: Itinerary;
+            if (profile?.destination) {
+                plan = await api.generateAIPlan(profile) as Itinerary;
+            } else {
+                const updatedIntent = { ...currentIntent, city: cityName };
+                plan = await api.generatePlan(updatedIntent) as Itinerary;
+            }
+
+            // Enrich the newly refreshed plan with mock data too
+            const enrichActivity = (a: any) => ({
+                ...a,
+                description: a.description || `Experience the best of ${a.title} in ${plan.cityName}. This ${a.category} is a must-visit.`,
+                why_this_now: a.why_this_now || `Perfect timing to enjoy the vibe of ${a.title} without the peak crowds.`,
+                guide: {
+                    history: `Discover the rich legacy of ${a.title}, a pivotal part of local culture.`,
+                    reasoning: `Selected to maximize your ${pace} pace while ensuring enough time for food and rest.`,
+                    tips: ['Wear comfortable shoes', 'Keep your camera ready', 'Stay hydrated'],
+                    nearby: ['Local Cafe', 'Scenic Viewpoint', 'Souvenir Shop'],
+                    nextStopTip: `The next stop is just a short 10-15 min transition away.`
+                }
+            });
+
+            const enrichedPlan: Itinerary = {
+                ...plan,
+                days: plan.days.map(d => ({
+                    ...d,
+                    activities: d.activities.map(enrichActivity)
+                }))
+            };
+
+            sessionStorage.setItem('travault_plan', JSON.stringify(enrichedPlan));
+            setItinerary(enrichedPlan);
+            setCityName(enrichedPlan.cityName);
             setActiveDay(0);
-            sessionStorage.setItem('travault_intent', JSON.stringify(newIntent));
             setPhase('ready');
         } catch (err: any) {
-            console.error('Failed to update plan:', err);
             setErrorMsg(err.message || 'Failed to refresh plan.');
             setPhase('error');
         }
     };
 
-    // ── Change Plan modal — add a spot manually ───────────────────
+    const handleTabChange = async (idx: number) => {
+        if (idx === activeDay) return;
+        setIsTabLoading(true);
+        await new Promise(r => setTimeout(r, 600));
+        setActiveDay(idx);
+        setIsTabLoading(false);
+    };
+
     const handleAddPlace = (placeName: string) => {
         if (!itinerary) return;
-        const center = itinerary.center;
-        const cityName = itinerary.cityName;
-        const newActivity: Activity = {
-            id: `act-manual-${Date.now()}`,
-            name: placeName,
-            category: 'attraction',
-            time: '10:00 AM',
-            duration: '2 hrs',
-            description: `Manually added destination in ${cityName}.`,
-            coords: [center[0] + (Math.random() - 0.5) * 0.05, center[1] + (Math.random() - 0.5) * 0.05],
-            nearby_food: [],
-            nearby_accommodation: []
+        const newAct: Activity = {
+            id: `act-manual-${Date.now()}`, name: placeName, category: 'attraction',
+            time: '10:00 AM', duration: '2 hrs',
+            description: `Manually added in ${itinerary.cityName}.`,
+            coords: [itinerary.center[0] + (Math.random() - 0.5) * 0.01, itinerary.center[1] + (Math.random() - 0.5) * 0.01],
         };
         const newDays = [...itinerary.days];
-        newDays[activeDay] = {
-            ...newDays[activeDay],
-            activities: [...newDays[activeDay].activities, newActivity]
-        };
+        newDays[activeDay] = { ...newDays[activeDay], activities: [...newDays[activeDay].activities, newAct] };
         setItinerary({ ...itinerary, days: newDays });
         setIsChangeModalOpen(false);
     };
 
-    // ── Edit activity inline ──────────────────────────────────────
-    const handleSaveActivity = (updated: Activity) => {
+    const handleSaveActivity = (updated: Activity, deltaMins: number) => {
         if (!itinerary) return;
-        const newDays = itinerary.days.map(day => ({
-            ...day,
-            activities: day.activities.map(a => a.id === updated.id ? updated : a)
-        }));
-        setItinerary({ ...itinerary, days: newDays });
+        setItinerary({
+            ...itinerary,
+            days: itinerary.days.map(d => ({
+                ...d,
+                activities: d.activities.map(a => a.id === updated.id ? updated : a)
+            }))
+        });
         setEditingActivity(null);
     };
 
-    // ── Render phase gates ────────────────────────────────────────
-    if (phase === 'parsing') return <LoadingScreen message="🧠 Asking Ollama to understand your trip..." />;
-    if (phase === 'generating') return <LoadingScreen message="🗺️ Building your AI itinerary from real data..." />;
-    if (phase === 'error') return (
-        <ErrorScreen
-            message={errorMsg}
-            onRetry={() => loadPlan(rawQuery, currentIntent)}
-        />
-    );
+    if (phase === 'parsing') return <LoadingScreen message="🧠 Understanding your trip with Ollama..." />;
+    if (phase === 'generating') return <LoadingScreen message="🗺️ Building your personalized itinerary..." />;
+    if (phase === 'error') return <ErrorScreen message={errorMsg} onRetry={() => loadPlan(rawQuery, currentIntent)} />;
     if (!itinerary) return <LoadingScreen message="Preparing your plan..." />;
 
-    // ── Resolved data ─────────────────────────────────────────────
-    const { cityName, center, days } = itinerary;
-    const currentActivities = days[activeDay]?.activities ?? [];
-    const totalActivities = days.reduce((s, d) => s + d.activities.length, 0);
+    const currentActivities = itinerary.days[activeDay]?.activities ?? [];
+    const totalActivities = itinerary.days.reduce((s, d) => s + d.activities.length, 0);
 
     return (
-        <div className="planner-root planner-3col">
-            <header className="planner-topbar">
-                <button className="planner-back" onClick={() => navigate('/')}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M19 12H5M12 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    Back
-                </button>
-                <div className="planner-title">
-                    <span className="planner-dest">{cityName}</span>
-                    <span className="planner-subtitle">{days.length} day{days.length !== 1 ? 's' : ''} · Llama 3 AI Plan</span>
-                </div>
-                <DayTabs days={days} active={activeDay} onChange={setActiveDay} />
-                <button className="change-plan-btn" onClick={() => setIsChangeModalOpen(true)}>
-                    Change Plan
-                </button>
-            </header>
-
-            <div className="planner-body">
-                {/* Left: Timeline */}
-                <aside className="planner-sidebar">
-                    <div className="sidebar-scroll">
-                        <ItineraryTimeline
-                            activities={currentActivities}
-                            hoveredId={hoveredId}
-                            onHover={setHoveredId}
-                            onEdit={setEditingActivity}
-                        />
-                    </div>
-                </aside>
-
-                {/* Center: Map */}
-                <main className="planner-map-panel">
-                    <ItineraryMap
-                        activities={currentActivities}
-                        center={center}
-                        hoveredId={hoveredId}
-                        onMarkerHover={setHoveredId}
-                    />
-                </main>
-
-                {/* Right: Chat */}
-                <aside className="planner-chat-panel">
-                    <ChatSidebar
-                        onUpdatePlan={handleUpdatePlan}
-                        initialQuery={rawQuery}
-                        currentIntent={currentIntent}
-                        itinerary={itinerary}
-                    />
-                </aside>
+        <div className="icp-root">
+            {/* Ambient Background */}
+            <div className="icp-ambient-bg">
+                <div className="icp-ambient-blob icp-ambient-blob--1" />
+                <div className="icp-ambient-blob icp-ambient-blob--2" />
             </div>
 
-            <ConfirmBar
-                cityName={cityName}
-                totalDays={days.length}
-                totalActivities={totalActivities}
-                onConfirm={() => { }}
-            />
+            {/* ══ HEADER ══════════════════════════════════════════════ */}
+            <motion.header
+                className={`icp-header ${mode === 'explore' ? 'icp-header--compact' : ''}`}
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+            >
+                <div className="icp-header-left">
+                    <button className="icp-back" onClick={() => navigate('/')} title="Back">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M19 12H5M12 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </button>
+                    <div className="icp-logo"><span className="icp-logo-star">✦</span><span className="icp-logo-text">TRAVAULT</span></div>
+                </div>
 
-            {editingActivity && (
-                <EditActivityModal
-                    activity={editingActivity}
-                    cityName={cityName}
-                    onSave={handleSaveActivity}
-                    onClose={() => setEditingActivity(null)}
-                />
-            )}
+                <div className="icp-mode-toggle">
+                    <button className={`icp-mode-btn ${mode === 'planning' ? 'icp-mode-btn--active' : ''}`} onClick={() => setMode('planning')}>Planning</button>
+                    <button className={`icp-mode-btn ${mode === 'explore' ? 'icp-mode-btn--active' : ''}`} onClick={() => setMode('explore')}>Explore</button>
+                </div>
 
-            {isChangeModalOpen && (
-                <ChangePlanModal
-                    city={cityName}
-                    onClose={() => setIsChangeModalOpen(false)}
-                    onAddPlace={handleAddPlace}
-                />
-            )}
-        </div>
+                <div className="icp-header-right">
+                    <button className="icp-action-btn" onClick={handleUpdatePlan}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" /></svg>
+                        Refresh
+                    </button>
+                    {mode === 'planning' && itinerary && (
+                        <>
+                            <div style={{ padding: '4px 12px', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', textAlign: 'right' }}>
+                                <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Est. Total</div>
+                                <div style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '-0.02em' }}>{costBreakdown.raw?.estimated_total || ('₹' + costBreakdown.total.toLocaleString('en-IN'))}</div>
+                            </div>
+                            <motion.button
+                                onClick={() => setMode('explore')}
+                                whileHover={{ scale: 1.04 }}
+                                whileTap={{ scale: 0.97 }}
+                                style={{
+                                    background: 'linear-gradient(135deg, #00c9ff, #0072ff)',
+                                    color: 'white', border: 'none', borderRadius: '12px',
+                                    padding: '10px 22px', fontSize: '13px', fontWeight: 800,
+                                    cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px',
+                                    boxShadow: '0 4px 20px rgba(0,201,255,0.3)', flexShrink: 0,
+                                }}
+                            >
+                                Confirm Plan
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                            </motion.button>
+                        </>
+                    )}
+                </div>
+            </motion.header>
+
+            {/* ══ BODY ══════════════════════════════════════════════ */}
+            <div className="icp-body">
+                <div className="icp-pane-container">
+                    <AnimatePresence mode="popLayout">
+                        {mode === 'planning' ? (
+                            <motion.div key="planning" className="icp-pane-container" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                                <motion.aside className="icp-planning-left" initial={{ width: '0%' }} animate={{ width: '70%' }}>
+                                    <div className="icp-timeline-pane-header" style={{ padding: '32px 40px' }}>
+                                        <div style={{ display: 'flex', gap: '40px', alignItems: 'flex-start', marginBottom: '24px' }}>
+                                            <div style={{ flex: 1 }}>
+                                                <input
+                                                    className="icp-editable-field"
+                                                    style={{ fontSize: '32px', fontWeight: 800, letterSpacing: '-0.04em', width: '100%' }}
+                                                    value={cityName} onChange={e => setCityName(e.target.value)}
+                                                />
+                                                <div style={{ display: 'flex', gap: '16px', marginTop: '8px', fontSize: '12px', color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                        <span>📅</span>
+                                                        <input className="icp-editable-field" value={departureDate} onChange={e => setDepartureDate(e.target.value)} style={{ width: '80px' }} />
+                                                        <span>–</span>
+                                                        <input className="icp-editable-field" value={returnDate} onChange={e => setReturnDate(e.target.value)} style={{ width: '80px' }} />
+                                                    </div>
+                                                    <div className="icp-divider" style={{ background: 'rgba(255,255,255,0.1)' }} />
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                        <span>👥</span>
+                                                        <select className="icp-editable-field" value={wizard.travelType} onChange={e => setWizard({ ...wizard, travelType: e.target.value })}>
+                                                            {Object.keys(TRAVEL_ICONS).map(k => <option key={k} value={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</option>)}
+                                                        </select>
+                                                    </div>
+                                                    <div className="icp-divider" style={{ background: 'rgba(255,255,255,0.1)' }} />
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                        <span>🏃</span>
+                                                        <select className="icp-editable-field" value={pace} onChange={e => setPace(e.target.value)}>
+                                                            <option value="relaxed">Relaxed</option>
+                                                            <option value="balanced">Balanced</option>
+                                                            <option value="fast">Fast</option>
+                                                        </select>
+                                                    </div>
+                                                    <div className="icp-divider" style={{ background: 'rgba(255,255,255,0.1)' }} />
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                        <span>💰</span>
+                                                        <select className="icp-editable-field" value={wizard.preference} onChange={e => setWizard({ ...wizard, preference: e.target.value })}>
+                                                            <option value="budget">Value</option>
+                                                            <option value="balanced">Standard</option>
+                                                            <option value="premium">Premium</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="icp-day-selector">
+                                                {itinerary.days.map((day, i) => (
+                                                    <button key={i} className={`icp-day-btn${activeDay === i ? ' icp-day-btn--active' : ''}`} onClick={() => handleTabChange(i)}>D{i + 1}</button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        {/* AI intro OR AI comment */}
+                                        <div style={{ fontSize: '15px', color: 'rgba(255,255,255,0.6)', fontStyle: 'italic', maxWidth: '600px', lineHeight: 1.6 }}>
+                                            "{itinerary.intro || itinerary.aiComment || itinerary.personalizedIntro}"
+                                        </div>
+                                    </div>
+                                    <div className="icp-timeline-scroll" style={{ padding: '0 40px 100px' }}>
+                                        <ItineraryTimeline key={activeDay} activities={currentActivities} hoveredId={hoveredId} onHover={setHoveredId} onEdit={setEditingActivity} mode="planning" />
+                                    </div>
+                                </motion.aside>
+
+                                <motion.div className="icp-planning-right">
+                                    <ItineraryMap activities={currentActivities} center={itinerary.center} hoveredId={hoveredId} onMarkerHover={setHoveredId} mode="planning" />
+                                    <div className="icp-mini-map-overlay" />
+                                </motion.div>
+                            </motion.div>
+                        ) : (
+                            <motion.div key="explore" className="icp-pane-container" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                                <div className="icp-explore-map">
+                                    <ItineraryMap activities={currentActivities} center={itinerary.center} hoveredId={hoveredId} onMarkerHover={setHoveredId} mode="explore" />
+                                </div>
+                                <motion.div className="icp-explore-drawer" initial={{ y: '80%' }} animate={{ y: 0 }}>
+                                    <div className="icp-drawer-handle" />
+                                    <ItineraryTimeline key={activeDay} activities={currentActivities} hoveredId={hoveredId} onHover={setHoveredId} onEdit={setEditingActivity} mode="explore" />
+                                </motion.div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            </div>
+
+
+
+            <AnimatePresence>
+                {showToast && (
+                    <motion.div initial={{ opacity: 0, y: 40, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, y: 40, x: '-50%' }} className="icp-toast">
+                        ✓ Explore Mode Activated
+                    </motion.div>
+                )}
+            </AnimatePresence>
+            <TravelLoader isVisible={isTabLoading} message="Refining perspective…" />
+            {
+                editingActivity && (
+                    <EditActivityModal
+                        activity={editingActivity}
+                        cityName={cityName}
+                        dayActivities={currentActivities}
+                        onClose={() => setEditingActivity(null)}
+                        onSave={handleSaveActivity}
+                    />
+                )
+            }
+
+            {/* Chat FAB & Sidebar */}
+            <button
+                className="icp-chat-fab"
+                onClick={() => setChatOpen(!chatOpen)}
+                style={{
+                    position: 'fixed', right: '32px', bottom: '120px',
+                    width: '56px', height: '56px', borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #00c9ff, #0072ff)', color: 'white',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    boxShadow: '0 8px 32px rgba(0,201,255,0.5)', border: 'none',
+                    zIndex: 3000, cursor: 'pointer'
+                }}
+            >
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    {chatOpen ? (
+                        <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
+                    ) : (
+                        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" strokeLinecap="round" strokeLinejoin="round" />
+                    )}
+                </svg>
+            </button>
+
+            {
+                chatOpen && (
+                    <div style={{ position: 'fixed', right: 0, top: 0, bottom: 0, width: '400px', background: '#07090f', borderLeft: '1px solid rgba(255,255,255,0.1)', zIndex: 1000 }}>
+                        <div style={{ padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                            <span style={{ fontWeight: 800 }}>AI Travel Assistant</span>
+                        </div>
+                        <ChatSidebar
+                            onUpdatePlan={handleUpdatePlan}
+                            currentIntent={currentIntent}
+                            itinerary={itinerary}
+                        />
+                    </div>
+                )
+            }
+
+            {
+                isChangeModalOpen && (
+                    <ChangePlanModal
+                        city={cityName}
+                        onClose={() => setIsChangeModalOpen(false)}
+                        onAddPlace={handleAddPlace}
+                    />
+                )
+            }
+        </div >
     );
 }

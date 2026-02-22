@@ -25,18 +25,18 @@ export default function ReplanModal({ onAccept, onReject }: Props) {
                     </div>
                 </div>
 
-                {/* AI Insight */}
+                {/* Main insight — EXACTLY as specified */}
                 <div className="rm-insight">
                     <span className="rm-insight-dot" />
                     <p className="rm-insight-text">
-                        We reordered Day 2 due to rain — moving outdoor activities to the afternoon when conditions improve.
+                        We reordered Day 2 due to rain — <strong style={{ color: '#34D399' }}>Resilience +14</strong>. Outdoor activities moved to afternoon when conditions improve.
                     </p>
                 </div>
 
-                {/* Impact badge */}
+                {/* Impact badges */}
                 <div className="rm-impact">
                     <div className="rm-impact-item rm-impact-item--positive">
-                        <span className="rm-impact-icon">↑</span>
+                        <span className="rm-impact-icon">🛡️</span>
                         <div>
                             <p className="rm-impact-label">Resilience</p>
                             <p className="rm-impact-val">+14 pts</p>
@@ -66,7 +66,7 @@ export default function ReplanModal({ onAccept, onReject }: Props) {
                             <span>09:00 Fort St. George</span>
                             <span>11:30 Pondy Bazaar</span>
                             <span>01:30 Hot Breads Lunch</span>
-                            <span className="rm-reorder-disrupted">03:30 Santhome Cathedral</span>
+                            <span className="rm-reorder-disrupted">03:30 Santhome Cathedral ⚠</span>
                         </div>
                     </div>
                     <div className="rm-reorder-arrow">→</div>
@@ -76,7 +76,7 @@ export default function ReplanModal({ onAccept, onReject }: Props) {
                             <span>09:00 Hot Breads Lunch</span>
                             <span>11:00 Fort St. George</span>
                             <span>01:30 Pondy Bazaar</span>
-                            <span className="rm-reorder-improved">04:00 Santhome Cathedral</span>
+                            <span className="rm-reorder-improved">04:00 Santhome Cathedral ✨</span>
                         </div>
                     </div>
                 </div>
@@ -87,15 +87,16 @@ export default function ReplanModal({ onAccept, onReject }: Props) {
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                             <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" />
                         </svg>
-                        Reject
+                        ❌ Reject
                     </button>
                     <button className="rm-btn rm-btn--accept" onClick={onAccept}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                             <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
-                        Accept Replan
+                        ✅ Accept Replan
                     </button>
                 </div>
+
             </div>
         </div>
     );
