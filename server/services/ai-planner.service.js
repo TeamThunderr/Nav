@@ -47,6 +47,102 @@ const CITY_COORDS = {
     'kerala': [76.2711, 8.5241],
 };
 
+// ── Known POI coordinates (lng, lat) ─────────────────────────────────────
+const POI_COORDS = {
+    // Ooty
+    'ooty lake': [76.6924, 11.4087],
+    'botanical garden': [76.7112, 11.4194],
+    'government botanical garden': [76.7112, 11.4194],
+    'doddabetta peak': [76.7369, 11.4011],
+    'doddabetta': [76.7369, 11.4011],
+    'nilgiri mountain railway': [76.6940, 11.4122],
+    'ooty railway station': [76.6940, 11.4122],
+    'ooty railway station museum': [76.6940, 11.4122],
+    'rose garden': [76.6986, 11.4157],
+    'government rose garden': [76.6986, 11.4157],
+    'pykara lake': [76.6141, 11.4373],
+    'pykara lake boat ride': [76.6141, 11.4373],
+    'emerald lake': [76.5936, 11.4461],
+    'avalanche lake': [76.6294, 11.5009],
+    'mudumalai wildlife sanctuary': [76.5780, 11.5700],
+    'mudumalai wildlife sanctuary morning safari': [76.5780, 11.5700],
+    'thunder world': [76.6850, 11.4050],
+    'wax world': [76.6960, 11.4110],
+    'government museum ooty': [76.6950, 11.4105],
+    'government museum and art gallery': [76.6950, 11.4105],
+    'thread garden': [76.7007, 11.4192],
+    'toda hut': [76.7020, 11.4200],
+    'charring cross': [76.6937, 11.4141],
+    'charring cross road': [76.6937, 11.4141],
+    'shopping at charring cross road': [76.6937, 11.4141],
+    // Hotels / Restaurants in Ooty
+    'budget hotel': [76.6950, 11.4130],
+    'hotel emerald isle': [76.6912, 11.4095],
+    'kumar\'s restaurant': [76.6930, 11.4115],
+    'cafe turya': [76.6945, 11.4108],
+    'the tea shop': [76.6933, 11.4125],
+    'lunch at the tea shop': [76.6933, 11.4125],
+    'heera tea stall': [76.6920, 11.4101],
+    'dinner at heera tea stall': [76.6920, 11.4101],
+    'saravana bhavan': [76.6958, 11.4135],
+    'dinner at saravana bhavan': [76.6958, 11.4135],
+    'blue star restaurant': [76.6972, 11.4150],
+    'lunch at the blue star restaurant': [76.6972, 11.4150],
+    // Transit
+    'chennai to ooty': [76.6940, 11.4122],
+    'chennai to ooty ride-sharing': [76.6940, 11.4122],
+    'chennai to ooty by bus': [76.6940, 11.4122],
+    // Chennai
+    'marina beach': [80.2824, 13.0491],
+    'kapaleeshwarar temple': [80.2699, 13.0338],
+    'fort st. george': [80.2888, 13.0801],
+    'government museum': [80.2576, 13.0695],
+    'guindy national park': [80.2227, 13.0102],
+    'santhome basilica': [80.2793, 13.0292],
+    'arignar anna zoological park': [80.0818, 12.8791],
+    'dakshinachitra': [80.2464, 12.8252],
+    'thousand lights mosque': [80.2536, 13.0614],
+    // Generic
+    'street food': [76.6942, 11.4118],
+    'street food at chai point': [76.6942, 11.4118],
+    'relaxation': [76.6952, 11.4130],
+    'relaxation time at hotel': [76.6952, 11.4130],
+    'ooty\'s street food': [76.6937, 11.4119],
+    'dinner at ooty\'s street food': [76.6937, 11.4119],
+    'lunch at cafe turya': [76.6945, 11.4108],
+    'lunch at kumar\'s restaurant': [76.6930, 11.4115],
+    'dinner at kumar\'s restaurant': [76.6930, 11.4115],
+    'lunch at hotel emerald isle': [76.6912, 11.4095],
+    'budget hotel check-in': [76.6950, 11.4130],
+};
+
+/**
+ * Resolve coords for a given activity name + city center.
+ * We do a case-insensitive fuzzy lookup against the POI table.
+ * If nothing matches, we jitter around the city centre so all
+ * pins appear distinct on the map instead of stacking.
+ */
+function resolveCoords(activityName, cityCenter, activityIndex) {
+    if (!activityName) return jitterCoords(cityCenter, activityIndex);
+    const lower = activityName.toLowerCase().trim();
+    // Exact or substring match
+    const exactKey = Object.keys(POI_COORDS).find(k => lower === k || lower.includes(k) || k.includes(lower));
+    if (exactKey) return POI_COORDS[exactKey];
+    // Word-based partial match
+    const words = lower.split(/[\s,]+/).filter(w => w.length > 3);
+    const fuzzyKey = Object.keys(POI_COORDS).find(k => words.some(w => k.includes(w)));
+    if (fuzzyKey) return POI_COORDS[fuzzyKey];
+    // No match → jitter around city center
+    return jitterCoords(cityCenter, activityIndex);
+}
+
+function jitterCoords([lng, lat], idx) {
+    // spread in a ~400m radius circle around city centre
+    const angle = (idx * 137.5) * (Math.PI / 180); // Golden angle for nice spacing
+    const radius = 0.003 + (idx % 3) * 0.002;
+    return [lng + Math.cos(angle) * radius, lat + Math.sin(angle) * radius];
+}
+
 function getCityCenter(cityName) {
     if (!cityName) return [78.9629, 20.5937]; // India center fallback
     const key = cityName.toLowerCase().trim();
@@ -56,7 +152,6 @@ function getCityCenter(cityName) {
     const found = Object.keys(CITY_COORDS).find(k => key.includes(k) || k.includes(key));
     return found ? CITY_COORDS[found] : [78.9629, 20.5937];
 }
-
 
 // ── Master Prompt Template ─────────────────────────────────────────────────
 function buildPrompt(profile) {
@@ -312,7 +407,7 @@ function normalisePlan(aiPlan, profile) {
                 why_this_now: act.why_this_now || '',
                 insider_tips: act.insider_tips || [],
                 estimated_cost: act.estimated_cost || '',
-                coords: center,   // all activities start at city center; the map will display them clustered
+                coords: resolveCoords(act.title || act.name, center, idx),
                 nearby_food: [],
                 nearby_accommodation: [],
             })),
@@ -346,33 +441,31 @@ async function generateAIPlan(profile) {
         return normalisePlan(aiPlan, profile);
 
     } catch (err) {
-        if (err.code === 'ECONNREFUSED' || err.code === 'ETIMEDOUT' || err.response?.status >= 500) {
-            console.warn('[ai-planner] Ollama unavailable — falling back to deterministic planner.');
+        console.warn(`[ai-planner] Error (${err.message}) — falling back to deterministic planner.`);
+
+        try {
             // Transform profile to intent format for fallback
             const intent = {
-                city: profile.destination,
+                city: profile.destination || 'Chennai',
                 start_date: profile.start_date,
                 end_date: profile.end_date,
-                pace: profile.pace,
-                budget: profile.budget_level,
-                travel_type: profile.travel_type,
-                group_type: profile.travel_type,
+                pace: profile.pace || 'balanced',
+                budget: profile.budget_level || 'medium',
+                travel_style: profile.travel_type || 'solo',
+                group_type: profile.travel_type || 'solo',
+                userProfile: profile
             };
+
             const fallback = await itineraryService.generatePlanFromIntent(intent);
             return {
                 ...fallback,
-                intro: `Here's a ${profile.pace}-paced ${profile.travel_type} itinerary for ${profile.destination} based on your ${profile.budget_level} budget. (AI model temporarily unavailable — using smart defaults.)`,
-                cost_estimation: {},
+                intro: `(Demo Mode: Offline Fallback) Here's a ${profile.pace || 'balanced'} itinerary for ${profile.destination || 'Chennai'}.`,
+                cost_estimation: fallback.cost_estimation || { note: "Estimation unavailable in fallback mode" },
             };
+        } catch (fallbackErr) {
+            console.error('[ai-planner] CRITICAL: Fallback planner also failed:', fallbackErr.message);
+            throw new Error('Travel Engine is currently offline. Please try again in a few minutes.');
         }
-
-        // JSON parse failure — still try to return something useful
-        if (err instanceof SyntaxError) {
-            console.error('[ai-planner] JSON parse failed:', err.message);
-            throw new Error('AI returned malformed JSON. Please retry.');
-        }
-
-        throw err;
     }
 }
 

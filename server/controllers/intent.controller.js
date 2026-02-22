@@ -16,15 +16,8 @@ async function parseIntentHandler(req, res) {
         const intent = await parseIntent(transcript, previousIntent);
         return res.json({ transcript, intent, parsed_at: new Date().toISOString() });
     } catch (err) {
-        console.error('[intent.controller/parse] Primary Ollama FAILED, trying localhost...');
-        try {
-            const localhostUrl = OLLAMA_URL.replace(/192\.168\.1\.90/, 'localhost');
-            const intent = await parseIntent(transcript, previousIntent, localhostUrl);
-            return res.json({ transcript, intent, parsed_at: new Date().toISOString(), note: 'Parsed via localhost fallback' });
-        } catch (localErr) {
-            console.error('[intent.controller/parse] ALL Ollama attempts failed:', localErr.message);
-            return res.status(500).json({ error: 'Intent parsing failed' });
-        }
+        console.error('[intent.controller]', err);
+        return res.status(500).json({ error: 'Intent parsing failed' });
     }
 }
 

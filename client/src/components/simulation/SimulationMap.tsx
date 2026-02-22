@@ -1,7 +1,8 @@
-import { useEffect, useRef, useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import type { Activity, Day } from '../../data/mockItinerary';
+import type { Activity } from '../../data/mockItinerary';
+import PlacePopup from '../planner/PlacePopup';
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
 
@@ -32,19 +33,8 @@ export default function SimulationMap({
     const markersRef = useRef<mapboxgl.Marker[]>([]);
     const sourceAddedRef = useRef(false);
 
-    // Calculate global sequence and flatten activities with day info
-    const flatActivities = useMemo(() => {
-        let globalIdx = 0;
-        return allDays.flatMap((day, dIdx) =>
-            day.activities.map((act) => ({
-                ...act,
-                dayIndex: dIdx,
-                globalNumber: ++globalIdx,
-                isCurrentDay: dIdx === activeDayIdx,
-                localIdx: day.activities.indexOf(act)
-            }))
-        );
-    }, [allDays, activeDayIdx]);
+    const [popupActivity, setPopupActivity] = useState<Activity | null>(null);
+    const [popupIndex, setPopupIndex] = useState<number>(1);
 
     // Init map once
     useEffect(() => {
@@ -85,65 +75,38 @@ export default function SimulationMap({
                 const isDisrupted = rainMode && disruptedIds.has(act.id);
 
                 const baseColor = CAT_COLOR[act.category] ?? '#22D3EE';
-                let backgroundColor = baseColor;
-                let opacity = 1;
-                let scale = 1;
 
-                if (!act.isCurrentDay) {
-                    opacity = 0.4;
-                    scale = 0.75;
-                    // For other days, we can use a desaturated version or just slightly dimmed
-                    backgroundColor = '#475569'; // Neutral slate for other days
-                } else if (isDone) {
-                    opacity = 0.6;
-                    backgroundColor = '#cbd5e1'; // Light grey for done activities
-                }
+                // Color logic
+                const markerColor = disrupted ? '#F87171' : baseColor;
 
                 const el = document.createElement('div');
-                el.className = 'sim-pin' +
-                    (isActive ? ' sim-pin--active' : '') +
-                    (isDisrupted ? ' sim-pin--disrupted' : '') +
-                    (!act.isCurrentDay ? ' sim-pin--other-day' : '');
+                el.className = 'travault-map-pin';
+                if (active) el.classList.add('travault-map-pin--hovered');
 
-                el.style.cssText = `
-                    width:32px;height:32px;border-radius:50%;
-                    background:${backgroundColor};
-                    opacity:${opacity};
-                    transform: scale(${scale});
-                    border:2px solid ${isDone ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.4)'};
-                    display:flex;align-items:center;justify-content:center;
-                    font-size:13px;font-weight:700;color:#fff;
-                    cursor:pointer;
-                    box-shadow:${isActive ? `0 0 16px 6px ${backgroundColor}55` : isDisrupted ? '0 0 12px 4px #F8717155' : '0 2px 8px rgba(0,0,0,0.5)'};
-                    transition:all 0.4s ease;
-                `;
-                el.textContent = String(act.globalNumber);
+                el.style.setProperty('--pin-color', markerColor);
+                if (done) el.style.opacity = '0.35';
+                if (disrupted) el.style.zIndex = '10';
+
+                const inner = document.createElement('div');
+                inner.className = 'travault-map-pin-inner';
+
+                // Show caution icon if disrupted, otherwise number
+                if (disrupted) {
+                    inner.innerHTML = '⚠';
+                    inner.style.fontSize = '16px';
+                } else {
+                    inner.textContent = String(idx + 1);
+                }
+
+                el.appendChild(inner);
 
                 const marker = new mapboxgl.Marker({ element: el, anchor: 'center' })
                     .setLngLat(act.coords as [number, number])
                     .addTo(map);
 
                 el.addEventListener('click', () => {
-                    new mapboxgl.Popup({ offset: 18, className: 'travault-popup', closeButton: true, closeOnClick: true, maxWidth: '260px' })
-                        .setLngLat(act.coords as [number, number])
-                        .setHTML(`
-                            <div class="mp-popup">
-                                <div class="mp-popup-img-wrap">
-                                    <img class="mp-popup-img" src="https://picsum.photos/seed/${encodeURIComponent(act.name)}/400/200" onerror="this.style.display='none'" />
-                                    <div class="mp-popup-num" style="background:${backgroundColor}">${act.globalNumber}</div>
-                                </div>
-                                <div class="mp-popup-body">
-                                    <div class="mp-popup-meta">
-                                        <span class="mp-popup-time">Day ${act.dayIndex + 1} · ${act.time}</span>
-                                        ${isDisrupted ? '<span class="mp-popup-dur" style="color:#F87171">⚠ Disrupted</span>' : ''}
-                                    </div>
-                                    <h3 class="mp-popup-name">${act.name}</h3>
-                                    <p class="mp-popup-desc">${act.description}</p>
-                                    <div class="mp-popup-bar" style="background:${backgroundColor}"></div>
-                                </div>
-                            </div>
-                        `)
-                        .addTo(map);
+                    setPopupActivity(act);
+                    setPopupIndex(idx + 1);
                 });
 
                 markersRef.current.push(marker);
