@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { api } from '../../services/api';
 import type { AIProposal } from '../../data/tripControl.types';
-import type { Activity } from '../../data/mockItinerary';
+import type { Activity, Day } from '../../data/mockItinerary';
 
 interface Props {
     proposal: AIProposal;
     currentActivities: Activity[];
+    allDays?: Day[];
+    activeDayIdx: number;
     activeActIdx: number;                          // activities before this are done/locked
     onAccept: (proposal: AIProposal) => void;
     onReject: () => void;
@@ -30,16 +33,52 @@ const TYPE_EMOJI: Record<string, string> = {
 type ModalMode = 'proposal' | 'manual';
 
 export default function AIProposalModal({
-    proposal, currentActivities, activeActIdx, onAccept, onReject, onManualEdit,
+    proposal, currentActivities, allDays, activeDayIdx, activeActIdx, onAccept, onReject, onManualEdit,
 }: Props) {
     const [showWhy, setShowWhy] = useState(false);
     const [mode, setMode] = useState<ModalMode>('proposal');
+    const [liveScore, setLiveScore] = useState<number | null>(null);
+    const [isScoring, setIsScoring] = useState(false);
 
-    // Manual edit state — only pending activities are draggable
+    // Manual edit state — activities on subsequent days are also reorderable
     const lockedActivities = currentActivities.slice(0, activeActIdx);
-    const [pendingOrder, setPendingOrder] = useState<Activity[]>(
-        currentActivities.slice(activeActIdx)
-    );
+
+    // Flatten all interactive activities ONLY for the active day
+    const interactiveActivities = allDays
+        ? allDays[activeDayIdx]?.activities.map(act => ({
+            ...act,
+            dayLabel: allDays[activeDayIdx].label,
+            isInteractive: allDays[activeDayIdx].activities.indexOf(act) >= activeActIdx
+        })).filter(a => a.isInteractive) ?? []
+        : currentActivities.slice(activeActIdx);
+
+    const [pendingOrder, setPendingOrder] = useState<any[]>([]);
+
+    // Sync pendingOrder with interactiveActivities whenever they change (e.g. day change or progression)
+    useEffect(() => {
+        setPendingOrder(interactiveActivities);
+    }, [activeDayIdx, activeActIdx, interactiveActivities.length]);
+
+    // Live AI Re-calculation
+    useEffect(() => {
+        if (mode !== 'manual') return;
+
+        const updateScore = async () => {
+            setIsScoring(true);
+            try {
+                const fullList = [...lockedActivities, ...pendingOrder];
+                const res = await api.getResilienceScore({ activities: fullList }) as { score: number };
+                setLiveScore(res.score);
+            } catch (err) {
+                console.warn('[AIProposalModal] Score fetch failed:', err);
+            } finally {
+                setIsScoring(false);
+            }
+        };
+
+        const timer = setTimeout(updateScore, 400); // Debounce
+        return () => clearTimeout(timer);
+    }, [pendingOrder, mode]);
 
     const color = TYPE_COLOR[proposal.type] ?? '#22D3EE';
     const emoji = TYPE_EMOJI[proposal.type] ?? '⚡';
@@ -91,47 +130,59 @@ export default function AIProposalModal({
                         </div>
                     </div>
 
-                    {/* Locked / done activities (read-only) */}
-                    {lockedActivities.length > 0 && (
+                    <div className="apm-body-scroll">
+                        {/* Locked / done activities (read-only) */}
+                        {lockedActivities.length > 0 && (
+                            <div className="apm-manual-section">
+                                <p className="apm-manual-section-label">🔒 Completed — locked</p>
+                                {lockedActivities.map(a => (
+                                    <div key={a.id} className="apm-manual-row apm-manual-row--locked">
+                                        <span className="apm-manual-time">{a.time}</span>
+                                        <span className="apm-manual-name">{a.name}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Pending activities — reorderable */}
                         <div className="apm-manual-section">
-                            <p className="apm-manual-section-label">🔒 Completed — locked</p>
-                            {lockedActivities.map(a => (
-                                <div key={a.id} className="apm-manual-row apm-manual-row--locked">
+                            <p className="apm-manual-section-label">🔄 Upcoming — drag to reorder</p>
+                            {pendingOrder.map((a, idx) => (
+                                <div key={a.id} className="apm-manual-row">
                                     <span className="apm-manual-time">{a.time}</span>
-                                    <span className="apm-manual-name">{a.name}</span>
+                                    <span className="apm-manual-name">
+                                        {a.dayLabel ? `${a.dayLabel}: ` : ''}{a.name}
+                                    </span>
+                                    <div className="apm-manual-arrows">
+                                        <button
+                                            className="apm-arrow-btn"
+                                            disabled={idx === 0}
+                                            onClick={() => moveItem(idx, -1)}
+                                            title="Move up"
+                                        >↑</button>
+                                        <button
+                                            className="apm-arrow-btn"
+                                            disabled={idx === pendingOrder.length - 1}
+                                            onClick={() => moveItem(idx, 1)}
+                                            title="Move down"
+                                        >↓</button>
+                                    </div>
                                 </div>
                             ))}
                         </div>
-                    )}
-
-                    {/* Pending activities — reorderable */}
-                    <div className="apm-manual-section">
-                        <p className="apm-manual-section-label">🔄 Upcoming — drag to reorder</p>
-                        {pendingOrder.map((a, idx) => (
-                            <div key={a.id} className="apm-manual-row">
-                                <span className="apm-manual-time">{a.time}</span>
-                                <span className="apm-manual-name">{a.name}</span>
-                                <div className="apm-manual-arrows">
-                                    <button
-                                        className="apm-arrow-btn"
-                                        disabled={idx === 0}
-                                        onClick={() => moveItem(idx, -1)}
-                                        title="Move up"
-                                    >↑</button>
-                                    <button
-                                        className="apm-arrow-btn"
-                                        disabled={idx === pendingOrder.length - 1}
-                                        onClick={() => moveItem(idx, 1)}
-                                        title="Move down"
-                                    >↓</button>
-                                </div>
-                            </div>
-                        ))}
                     </div>
 
-                    <p className="apm-version-note">
-                        Applying creates <strong>Version {proposal.willCreateVersion}</strong> — your own plan
-                    </p>
+                    <div className="apm-footer">
+                        {liveScore !== null && (
+                            <div className="apm-live-score">
+                                <span className="apm-ls-label">AI Resilience Score:</span>
+                                <span className={`apm-ls-val ${isScoring ? 'scoring' : ''}`}>{liveScore}</span>
+                            </div>
+                        )}
+                        <p className="apm-version-note">
+                            Applying creates <strong>Version {proposal.willCreateVersion}</strong> — your own plan
+                        </p>
+                    </div>
 
                     {/* Actions */}
                     <div className="apm-actions">
@@ -166,76 +217,80 @@ export default function AIProposalModal({
                     </div>
                 </div>
 
-                {/* AI Insight */}
-                <div className="apm-insight">
-                    <span className="apm-insight-dot" style={{ background: color }} />
-                    <p className="apm-insight-text">{proposal.reason}</p>
+                <div className="apm-body-scroll">
+                    {/* AI Insight */}
+                    <div className="apm-insight">
+                        <span className="apm-insight-dot" style={{ background: color }} />
+                        <p className="apm-insight-text">{proposal.reason}</p>
+                    </div>
+
+                    {/* Ask Why expansion */}
+                    {showWhy && (
+                        <div className="apm-why-box">
+                            <p className="apm-why-title">Why this suggestion?</p>
+                            <p className="apm-why-text">{proposal.explanation}</p>
+                        </div>
+                    )}
+
+                    {/* Impact badges */}
+                    <div className="apm-impact">
+                        <div className={`apm-impact-item ${proposal.impact.resilienceDelta >= 0 ? 'apm-impact-item--positive' : 'apm-impact-item--warn'}`}>
+                            <span className="apm-impact-icon">{proposal.impact.resilienceDelta >= 0 ? '↑' : '↓'}</span>
+                            <div>
+                                <p className="apm-impact-label">Resilience</p>
+                                <p className="apm-impact-val">{proposal.impact.resilienceDelta >= 0 ? '+' : ''}{proposal.impact.resilienceDelta} pts</p>
+                            </div>
+                        </div>
+                        <div className="apm-impact-item apm-impact-item--neutral">
+                            <span className="apm-impact-icon">⏱</span>
+                            <div>
+                                <p className="apm-impact-label">Delay Added</p>
+                                <p className="apm-impact-val">
+                                    {proposal.impact.delayMinutes > 0 ? `~${proposal.impact.delayMinutes} min` : 'None'}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="apm-impact-item apm-impact-item--positive">
+                            <span className="apm-impact-icon">✓</span>
+                            <div>
+                                <p className="apm-impact-label">Preserved</p>
+                                <p className="apm-impact-val">{proposal.impact.activitiesPreserved} / {currentActivities.length}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Before / After */}
+                    <div className="apm-reorder">
+                        <div className="apm-reorder-col">
+                            <p className="apm-reorder-label">Current Plan</p>
+                            <div className="apm-reorder-list apm-reorder-list--old">
+                                {beforeList.map((a) => (
+                                    <span key={a.id} className={a.id === proposal.swapTargetId ? 'apm-reorder-disrupted' : ''}>
+                                        {a.time} {a.name}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="apm-reorder-arrow">→</div>
+                        <div className="apm-reorder-col">
+                            <p className="apm-reorder-label">AI Optimised</p>
+                            <div className="apm-reorder-list apm-reorder-list--new">
+                                {afterList.slice(0, 4).map((a) => (
+                                    <span key={a.id} className={a.id === proposal.swapTargetId ? 'apm-reorder-improved' : ''}>
+                                        {a.time} {a.name}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                {/* Ask Why expansion */}
-                {showWhy && (
-                    <div className="apm-why-box">
-                        <p className="apm-why-title">Why this suggestion?</p>
-                        <p className="apm-why-text">{proposal.explanation}</p>
-                    </div>
-                )}
-
-                {/* Impact badges */}
-                <div className="apm-impact">
-                    <div className={`apm-impact-item ${proposal.impact.resilienceDelta >= 0 ? 'apm-impact-item--positive' : 'apm-impact-item--warn'}`}>
-                        <span className="apm-impact-icon">{proposal.impact.resilienceDelta >= 0 ? '↑' : '↓'}</span>
-                        <div>
-                            <p className="apm-impact-label">Resilience</p>
-                            <p className="apm-impact-val">{proposal.impact.resilienceDelta >= 0 ? '+' : ''}{proposal.impact.resilienceDelta} pts</p>
-                        </div>
-                    </div>
-                    <div className="apm-impact-item apm-impact-item--neutral">
-                        <span className="apm-impact-icon">⏱</span>
-                        <div>
-                            <p className="apm-impact-label">Delay Added</p>
-                            <p className="apm-impact-val">
-                                {proposal.impact.delayMinutes > 0 ? `~${proposal.impact.delayMinutes} min` : 'None'}
-                            </p>
-                        </div>
-                    </div>
-                    <div className="apm-impact-item apm-impact-item--positive">
-                        <span className="apm-impact-icon">✓</span>
-                        <div>
-                            <p className="apm-impact-label">Preserved</p>
-                            <p className="apm-impact-val">{proposal.impact.activitiesPreserved} / {currentActivities.length}</p>
-                        </div>
-                    </div>
+                <div className="apm-footer">
+                    {/* Version notice */}
+                    <p className="apm-version-note">
+                        Accepting creates <strong>Version {proposal.willCreateVersion}</strong> of your itinerary
+                    </p>
                 </div>
-
-                {/* Before / After */}
-                <div className="apm-reorder">
-                    <div className="apm-reorder-col">
-                        <p className="apm-reorder-label">Current Plan</p>
-                        <div className="apm-reorder-list apm-reorder-list--old">
-                            {beforeList.map((a) => (
-                                <span key={a.id} className={a.id === proposal.swapTargetId ? 'apm-reorder-disrupted' : ''}>
-                                    {a.time} {a.name}
-                                </span>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="apm-reorder-arrow">→</div>
-                    <div className="apm-reorder-col">
-                        <p className="apm-reorder-label">AI Optimised</p>
-                        <div className="apm-reorder-list apm-reorder-list--new">
-                            {afterList.slice(0, 4).map((a) => (
-                                <span key={a.id} className={a.id === proposal.swapTargetId ? 'apm-reorder-improved' : ''}>
-                                    {a.time} {a.name}
-                                </span>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-
-                {/* Version notice */}
-                <p className="apm-version-note">
-                    Accepting creates <strong>Version {proposal.willCreateVersion}</strong> of your itinerary
-                </p>
 
                 {/* Actions */}
                 <div className="apm-actions">

@@ -526,8 +526,9 @@ async function generatePlanFromIntent(intent) {
         };
 
         // â”€â”€ Breakfast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        const rand = () => Math.random().toString(36).substring(2, 7);
         dayActivities.push({
-            id: `food-b-${Date.now()}-${i}`,
+            id: `food-b-${Date.now()}-${i}-${rand()}`,
             name: `${getFood(dayPOIs[0]?.name)} (Breakfast)`,
             category: 'food',
             time: '08:00 AM',
@@ -554,7 +555,7 @@ async function generatePlanFromIntent(intent) {
             }
 
             dayActivities.push({
-                id: `act-${Date.now()}-${i}-${idx}`,
+                id: `act-${Date.now()}-${i}-${idx}-${rand()}`,
                 name: poi.name,
                 category: poi.category || 'attraction',
                 time: SLOTS[idx] || SLOTS[SLOTS.length - 1],
@@ -579,7 +580,7 @@ async function generatePlanFromIntent(intent) {
             // â”€â”€ Lunch after 1st attraction â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             if (idx === 0) {
                 dayActivities.push({
-                    id: `food-l-${Date.now()}-${i}`,
+                    id: `food-l-${Date.now()}-${i}-${rand()}`,
                     name: `${getFood(poi.name)} (Lunch)`,
                     category: 'food',
                     time: '12:00 PM',
@@ -597,7 +598,7 @@ async function generatePlanFromIntent(intent) {
         // â”€â”€ Dinner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         const lastPOI = dayPOIs[dayPOIs.length - 1];
         dayActivities.push({
-            id: `food-d-${Date.now()}-${i}`,
+            id: `food-d-${Date.now()}-${i}-${rand()}`,
             name: `${getFood(lastPOI?.name)} (Dinner)`,
             category: 'food',
             time: '07:30 PM',
@@ -614,6 +615,7 @@ async function generatePlanFromIntent(intent) {
             label: `Day ${dayNumber}`,
             date: new Date(start.getTime() + i * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
             weather_summary: weather.conditions,
+            fullDate: new Date(start.getTime() + i * 86400000).toISOString().split('T')[0],
             activities: dayActivities
         });
     }
