@@ -44,13 +44,15 @@ export default function AIProposalModal({
     const lockedActivities = currentActivities.slice(0, activeActIdx);
 
     // Flatten all interactive activities ONLY for the active day
-    const interactiveActivities = allDays
-        ? allDays[activeDayIdx]?.activities.map(act => ({
+    // CRITICAL: We use currentActivities (the live, possibly reordered list)
+    // instead of allDays (the original static plan) to avoid index mismatch/duplication.
+    const interactiveActivities = currentActivities
+        .slice(activeActIdx)
+        .map(act => ({
             ...act,
-            dayLabel: allDays[activeDayIdx].label,
-            isInteractive: allDays[activeDayIdx].activities.indexOf(act) >= activeActIdx
-        })).filter(a => a.isInteractive) ?? []
-        : currentActivities.slice(activeActIdx);
+            dayLabel: allDays?.[activeDayIdx]?.label ?? '',
+            isInteractive: true
+        }));
 
     const [pendingOrder, setPendingOrder] = useState<any[]>([]);
 
@@ -131,19 +133,6 @@ export default function AIProposalModal({
                     </div>
 
                     <div className="apm-body-scroll">
-                        {/* Locked / done activities (read-only) */}
-                        {lockedActivities.length > 0 && (
-                            <div className="apm-manual-section">
-                                <p className="apm-manual-section-label">🔒 Completed — locked</p>
-                                {lockedActivities.map(a => (
-                                    <div key={a.id} className="apm-manual-row apm-manual-row--locked">
-                                        <span className="apm-manual-time">{a.time}</span>
-                                        <span className="apm-manual-name">{a.name}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
                         {/* Pending activities — reorderable */}
                         <div className="apm-manual-section">
                             <p className="apm-manual-section-label">🔄 Upcoming — drag to reorder</p>
