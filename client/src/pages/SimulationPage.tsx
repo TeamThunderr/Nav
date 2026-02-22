@@ -822,7 +822,7 @@ export default function SimulationPage() {
                                 demoUnlocked={demoUnlocked}
                             />
                         </div>
-                    </nav>
+                    </div>
 
                     <VersionHistory versions={versions} />
                 </aside>

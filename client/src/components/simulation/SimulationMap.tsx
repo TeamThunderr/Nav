@@ -222,13 +222,6 @@ export default function SimulationMap({
     return (
         <div className="sim-map-wrap">
             <div ref={containerRef} className="sim-map" />
-            {popupActivity && (
-                <PlacePopup
-                    activity={popupActivity}
-                    index={popupIndex}
-                    onClose={() => setPopupActivity(null)}
-                />
-            )}
         </div>
     );
 }
