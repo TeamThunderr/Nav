@@ -20,18 +20,21 @@ const TYPE_COLOR: Record<string, string> = {
 };
 
 export default function VersionHistory({ versions }: Props) {
-    const [open, setOpen] = useState(true);
+    const [open, setOpen] = useState(false);
 
     if (versions.length === 0) return null;
 
     return (
-        <div className="vh-wrap">
+        <div className="vh-wrap" style={{ width: open ? '340px' : 'fit-content' }}>
             <button className="vh-toggle" onClick={() => setOpen(v => !v)}>
-                <span>Replan History</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 16 }}>📜</span>
+                    <span>Plan History</span>
+                </span>
                 <span className="vh-count">{versions.length}</span>
                 <svg
                     width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
-                    style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}
+                    style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.2s', marginLeft: 8 }}
                 >
                     <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>

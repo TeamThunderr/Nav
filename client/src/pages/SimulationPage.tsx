@@ -19,6 +19,8 @@ import TripStartModal from '../components/simulation/TripStartModal';
 import SpotNotifier from '../components/simulation/SpotNotifier';
 import EndOfDayReviewModal from '../components/simulation/EndOfDayReviewModal';
 import SpotEditModal from '../components/simulation/SpotEditModal';
+import DemoControl from '../components/simulation/DemoControl';
+import ActivityDecisionModal from '../components/simulation/ActivityDecisionModal';
 import { api } from '../services/api';
 
 // ── Toast notification type ───────────────────────────────────────────────────
@@ -249,6 +251,12 @@ export default function SimulationPage() {
     const [etaDriftMinutes, setEtaDriftMinutes] = useState<number>(0);
     const [demoUnlocked, setDemoUnlocked] = useState(false);
 
+    // ── Demo / Virtual Time State ──────────────────────────────────────────
+    const [virtualTimeMins, setVirtualTimeMins] = useState<number | null>(null);
+    const [decisionActivity, setDecisionActivity] = useState<Activity | null>(null);
+    const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+    const [syncResultMessage, setSyncResultMessage] = useState<string | null>(null);
+
     // ── Feature 1: Day-locking ───────────────────────────────────────────────
     const todayISO = new Date().toISOString().split('T')[0];
 
@@ -294,13 +302,27 @@ export default function SimulationPage() {
         setDemoUnlocked(true);
     }, []);
 
-    const dayStatus = useMemo(() => {
+    // ── Feature 2: Trip start confirmation ──────────────────────────────────
+    const [tripStartConfirmed, setTripStartConfirmed] = useState(false);
+    const [showTripStartModal, setShowTripStartModal] = useState(false);
+
+    const isDayPast = useMemo(() => {
         const dayDate = days[activeDay]?.fullDate;
-        if (!dayDate) return 'live';
-        if (dayDate < todayISO) return 'past';
-        if (dayDate > todayISO) return 'upcoming';
-        return 'live';
+        return dayDate && dayDate < todayISO;
     }, [days, activeDay, todayISO]);
+
+    const isDayUpcoming = useMemo(() => {
+        const dayDate = days[activeDay]?.fullDate;
+        return dayDate && dayDate > todayISO;
+    }, [days, activeDay, todayISO]);
+
+    const dayStatus = useMemo(() => {
+        if (isDayPast) return 'past';
+        if (isDayUpcoming) return 'upcoming';
+        if (tripStartConfirmed) return 'journey_live';
+        if (showTripStartModal) return 'ready_prompt_shown';
+        return 'waiting_for_start';
+    }, [isDayPast, isDayUpcoming, tripStartConfirmed, showTripStartModal]);
 
     // ── Live Data Sync for Map ──────────────────────────────────────────────
     // Ensure the map sees the edited state (workingActivities) for the current day,
@@ -314,42 +336,40 @@ export default function SimulationPage() {
         });
     }, [days, activeDay, workingActivities]);
 
-    // ── Feature 2: Trip start confirmation ──────────────────────────────────
-    const [tripStartConfirmed, setTripStartConfirmed] = useState(false);
-    const [showTripStartModal, setShowTripStartModal] = useState(false);
-    const tripStartCheckedRef = useRef(false);
-
     // Sync trip start status with activeDay
     useEffect(() => {
         const confirmed = sessionStorage.getItem(`sim_trip_started_day${activeDay}`) === 'true';
         setTripStartConfirmed(confirmed);
-        tripStartCheckedRef.current = false; // Reset check on day change
         setShowTripStartModal(false);
     }, [activeDay]);
 
     // Evaluate whether to show the trip-start modal
     useEffect(() => {
-        if (tripStartCheckedRef.current || tripStartConfirmed || dayStatus !== 'live' || isExploring) return;
+        if (dayStatus !== 'waiting_for_start' || isExploring) return;
+
         const currentActs = workingActivities.length > 0 ? workingActivities : (days[activeDay]?.activities ?? []);
         if (currentActs.length === 0) return;
 
         const firstActMins = timeToMinutes(currentActs[0].time);
-        const now = new Date();
-        const nowMins = now.getHours() * 60 + now.getMinutes();
 
-        if (nowMins >= firstActMins) {
-            tripStartCheckedRef.current = true;
+        // Use virtualTimeMins if defined, otherwise fall back to system time
+        const now = new Date();
+        const currentTimeMins = virtualTimeMins ?? (now.getHours() * 60 + now.getMinutes());
+
+        if (currentTimeMins >= firstActMins) {
             setShowTripStartModal(true);
         } else {
-            // Schedule it for exactly when the first activity starts
-            const waitMs = (firstActMins - nowMins) * 60_000 - now.getSeconds() * 1000;
-            const timer = setTimeout(() => {
-                tripStartCheckedRef.current = true;
-                setShowTripStartModal(true);
-            }, waitMs);
-            return () => clearTimeout(timer);
+            // Live Time Mode: setting a timer for the future
+            if (virtualTimeMins === null) {
+                const waitMs = (firstActMins - currentTimeMins) * 60_000 - now.getSeconds() * 1000;
+                const timer = setTimeout(() => {
+                    setShowTripStartModal(true);
+                }, waitMs);
+                return () => clearTimeout(timer);
+            }
+            // Virtual Time Mode: No timers. We wait for user to skip time manually.
         }
-    }, [dayStatus, tripStartConfirmed, workingActivities, days, activeDay]);
+    }, [dayStatus, workingActivities, days, activeDay, virtualTimeMins, isExploring]);
 
     const handleTripStartConfirm = useCallback(() => {
         setShowTripStartModal(false);
@@ -357,13 +377,66 @@ export default function SimulationPage() {
         sessionStorage.setItem(`sim_trip_started_day${activeDay}`, 'true');
     }, [activeDay]);
 
+    const handleSync = useCallback(() => {
+        const acts = workingActivities.length > 0 ? workingActivities : (days[activeDay]?.activities ?? []);
+        if (acts.length === 0) return;
+
+        const now = new Date();
+        const effectiveMins = virtualTimeMins ?? (now.getHours() * 60 + now.getMinutes());
+        const firstStart = timeToMinutes(acts[0].time);
+
+        let msg = "";
+
+        if (effectiveMins < firstStart) {
+            msg = "Waiting to start Day 1";
+        } else if (effectiveMins >= firstStart && !tripStartConfirmed) {
+            setShowTripStartModal(true);
+            msg = "Ready to start — check the prompt!";
+        } else {
+            // Check activities
+            let found = false;
+            for (let i = 0; i < acts.length; i++) {
+                const act = acts[i];
+                const start = timeToMinutes(act.time);
+                const dur = parseDurationToMins(act.duration);
+                const end = start + dur;
+
+                if (effectiveMins >= start && effectiveMins < end) {
+                    msg = `Currently at: ${act.name}`;
+                    found = true;
+                    break;
+                }
+
+                // Check if we are between this one and the next
+                if (i < acts.length - 1) {
+                    const nextStart = timeToMinutes(acts[i + 1].time);
+                    if (effectiveMins >= end && effectiveMins < nextStart) {
+                        msg = `Heading to: ${acts[i + 1].name}`;
+                        found = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!found) {
+                const lastEnd = timeToMinutes(acts[acts.length - 1].time) + parseDurationToMins(acts[acts.length - 1].duration);
+                if (effectiveMins >= lastEnd) {
+                    msg = "Day completed (or running late)";
+                } else {
+                    msg = "Out of sync — please check schedule";
+                }
+            }
+        }
+
+        setSyncResultMessage(msg);
+        // Clear message after 4 seconds
+        setTimeout(() => setSyncResultMessage(null), 4000);
+    }, [activeDay, days, virtualTimeMins, workingActivities, tripStartConfirmed]);
+
     const handleTripStartDelay = useCallback((mins: number) => {
         setShowTripStartModal(false);
-        // Re-check after the delay
-        const timer = setTimeout(() => {
-            tripStartCheckedRef.current = false;
-        }, mins * 60_000);
-        return () => clearTimeout(timer);
+        // Note: For hackathon demo, we rely on manual time manipulation or
+        // the user simply dismissing it until they are actually ready.
     }, []);
 
     // ── Feature 3: Per-spot arrival toasts ───────────────────────────────────
@@ -387,7 +460,7 @@ export default function SimulationPage() {
     // Detect end of day: activeActIdx has passed the last activity
     useEffect(() => {
         if (eodCheckedRef.current) return;
-        if (dayStatus === 'live' && tripStartConfirmed && currentActivities.length > 0) {
+        if (dayStatus === 'journey_live' && tripStartConfirmed && currentActivities.length > 0) {
             if (activeActIdx >= currentActivities.length) {
                 eodCheckedRef.current = true;
                 setShowEndOfDayReview(true);
@@ -405,13 +478,19 @@ export default function SimulationPage() {
     // ── Real-time journey tracking ────────────────────────────────────────────
     useEffect(() => {
         const calculateActiveIdx = () => {
-            if (isExploring || dayStatus === 'upcoming') { setActiveActIdx(-1); return; }
+            if (isExploring || dayStatus === 'upcoming' || dayStatus === 'waiting_for_start' || dayStatus === 'ready_prompt_shown') {
+                setActiveActIdx(dayStatus === 'waiting_for_start' || dayStatus === 'ready_prompt_shown' ? 0 : -1);
+                return;
+            }
+
             if (dayStatus === 'past') {
                 setActiveActIdx(currentActivities.length > 0 ? currentActivities.length : days[activeDay]?.activities.length ?? 0);
                 return;
             }
 
             const now = new Date();
+            const currentMins = virtualTimeMins ?? (now.getHours() * 60 + now.getMinutes());
+
             const acts = currentActivities;
             if (acts.length === 0) { setActiveActIdx(0); return; }
 
@@ -419,23 +498,20 @@ export default function SimulationPage() {
             for (let i = 0; i < acts.length; i++) {
                 const act = acts[i];
                 const startMins = timeToMinutes(act.time);
-                const actStartTime = new Date();
-                actStartTime.setHours(Math.floor(startMins / 60), startMins % 60, 0, 0);
 
-                if (now >= actStartTime) {
+                if (currentMins >= startMins) {
                     bestIdx = i;
-                    // Check if this activity is finished
-                    const durMatch = act.duration?.match(/(\d+)\s*(hrs?|hr|min|mins?)/i);
-                    let durMins = 90; // default 1.5hr
-                    if (durMatch) {
-                        const val = parseInt(durMatch[1]);
-                        const unit = durMatch[2].toLowerCase();
-                        durMins = unit.startsWith('h') ? val * 60 : val;
-                    }
-                    const actEndTime = new Date(actStartTime.getTime() + durMins * 60_000);
 
-                    // If it's the last activity and it's finished, set idx to length
-                    if (i === acts.length - 1 && now >= actEndTime) {
+                    // Check if this activity is finished
+                    const durMins = parseDurationToMins(act.duration);
+                    const endMins = startMins + durMins;
+
+                    // Trigger decision modal if we just "hit" the start time and haven't decided yet
+                    if (currentMins === startMins && !completedIds.has(act.id) && !decisionActivity) {
+                        setDecisionActivity(act);
+                    }
+
+                    if ((completedIds.has(act.id) || currentMins >= endMins) && i === acts.length - 1) {
                         bestIdx = acts.length;
                     }
                 } else {
@@ -445,9 +521,9 @@ export default function SimulationPage() {
             setActiveActIdx(bestIdx);
         };
         calculateActiveIdx();
-        const interval = setInterval(calculateActiveIdx, 30_000);
+        const interval = setInterval(calculateActiveIdx, virtualTimeMins !== null ? 2000 : 30000);
         return () => clearInterval(interval);
-    }, [workingActivities, days, activeDay, dayStatus, currentActivities]);
+    }, [workingActivities, days, activeDay, dayStatus, currentActivities, virtualTimeMins, completedIds, decisionActivity]);
 
     // Initialise/swap workingActivities when day changes
     useEffect(() => {
@@ -458,7 +534,6 @@ export default function SimulationPage() {
             setRainMode(false);
             setEtaDriftMinutes(0);
             eodCheckedRef.current = false;
-            tripStartCheckedRef.current = false;
             const confirmed = sessionStorage.getItem(`sim_trip_started_day${activeDay}`) === 'true';
             setTripStartConfirmed(confirmed);
         }
@@ -516,7 +591,38 @@ export default function SimulationPage() {
 
         setProposal(aiProposal);
         setAiThinking(false);
-    }, [currentActivities, versions, activeActIdx]);
+    }, [currentActivities, versions, activeActIdx, cityName, travelStyle]);
+
+    const handleDecisionSuccess = useCallback(() => {
+        if (!decisionActivity) return;
+        const act = decisionActivity;
+        const startMins = timeToMinutes(act.time);
+        const durMins = parseDurationToMins(act.duration);
+
+        // Mark as completed
+        setCompletedIds(prev => new Set([...prev, act.id]));
+
+        // Advance time to end of activity
+        setVirtualTimeMins(startMins + durMins);
+        setDecisionActivity(null);
+    }, [decisionActivity]);
+
+    const handleDecisionDelay = useCallback(() => {
+        if (!decisionActivity) return;
+
+        // Trigger transit delay disruption flow
+        callAIReplan({
+            id: `dr-${Date.now()}`,
+            type: 'transit_delay',
+            payload: {
+                affectedFromId: decisionActivity.id,
+                etaDriftMins: 30
+            },
+            timestamp: new Date().toISOString()
+        });
+
+        setDecisionActivity(null);
+    }, [decisionActivity, callAIReplan]);
 
     const handleRainToggle = useCallback((val: boolean) => {
         setRainMode(val);
@@ -656,7 +762,7 @@ export default function SimulationPage() {
                 <>
                     <SpotNotifier
                         activities={currentActivities}
-                        dayStatus={dayStatus}
+                        dayStatus={dayStatus === 'journey_live' ? 'live' : dayStatus === 'ready_prompt_shown' || dayStatus === 'waiting_for_start' ? 'live' : dayStatus as any}
                         tripStartConfirmed={tripStartConfirmed}
                         onSpotArrival={handleSpotArrival}
                     />
@@ -712,7 +818,7 @@ export default function SimulationPage() {
                     Back
                 </button>
                 <div className="sim-topbar-title">
-                    {dayStatus === 'live' ? (
+                    {dayStatus === 'journey_live' || dayStatus === 'ready_prompt_shown' || dayStatus === 'waiting_for_start' ? (
                         <div className="sim-live-pill"><span className="sim-live-dot" />LIVE</div>
                     ) : dayStatus === 'upcoming' ? (
                         <div className="sim-upcoming-pill">UPCOMING</div>
@@ -758,8 +864,8 @@ export default function SimulationPage() {
                 {/* ── Left sidebar (wide) ── */}
                 <aside className="sim-sidebar">
 
-                    {/* Journey Readiness — only if live & not yet confirmed & no start modal */}
-                    {dayStatus === 'live' && !tripStartConfirmed && !showTripStartModal && (
+                    {/* Journey Readiness — only if waiting and no start modal yet */}
+                    {dayStatus === 'waiting_for_start' && !showTripStartModal && (
                         <div className="sim-readiness-card">
                             <div className="sim-readiness-icon">☀️</div>
                             <div className="sim-readiness-content">
@@ -822,9 +928,7 @@ export default function SimulationPage() {
                                 demoUnlocked={demoUnlocked}
                             />
                         </div>
-                    </div>
-
-                    <VersionHistory versions={versions} />
+                    </nav>
                 </aside>
 
                 {/* ── Map ── */}
@@ -895,7 +999,33 @@ export default function SimulationPage() {
                         />
                     </aside>
                 )}
+
+                {/* ── Plan History (floating bottom-right) ──────────────── */}
+                <div className="sim-history-floating">
+                    <VersionHistory versions={versions} />
+
+                    <DemoControl
+                        currentMins={virtualTimeMins ?? (new Date().getHours() * 60 + new Date().getMinutes())}
+                        isVirtual={virtualTimeMins !== null}
+                        onToggleVirtual={(val) => setVirtualTimeMins(val ? (new Date().getHours() * 60 + new Date().getMinutes()) : null)}
+                        onSetTime={setVirtualTimeMins}
+                        onSync={handleSync}
+                    />
+                </div>
             </div>
+
+            {/* ── Sync Result Pop-up ─────────────────────────────────────── */}
+            {syncResultMessage && (
+                <div className="sim-sync-popup">
+                    <div className="sim-sync-popup-content">
+                        <span className="sim-sync-popup-icon">⚡️</span>
+                        <div className="sim-sync-popup-text">
+                            <p className="sim-sync-popup-title">Sync Reconciliation</p>
+                            <p className="sim-sync-popup-msg">{syncResultMessage}</p>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* ── AI Proposal Modal (human-in-the-loop) ───────────────────── */}
             {proposal && (
@@ -918,6 +1048,17 @@ export default function SimulationPage() {
                     onSave={handleSpotEdit}
                     onDelete={handleSpotDelete}
                     onClose={() => setSpotEditing(null)}
+                />
+            )}
+
+            {/* ── Real-time Decision Modal ── */}
+            {decisionActivity && (
+                <ActivityDecisionModal
+                    activity={decisionActivity}
+                    time={minutesToTime(virtualTimeMins ?? 0)}
+                    onEndWell={handleDecisionSuccess}
+                    onDelay={handleDecisionDelay}
+                    onClose={() => setDecisionActivity(null)}
                 />
             )}
         </div>
