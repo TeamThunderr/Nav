@@ -66,19 +66,19 @@ export default function IntroSequence({ onFinish }: Props) {
                 setCurrentSpot(prev => {
                     if (prev === TOURIST_SPOTS.length - 1) {
                         clearInterval(spotInterval);
-                        setTimeout(() => setPhase('title'), 3500);
+                        setTimeout(() => setPhase('title'), 1500);
                         return prev;
                     }
                     return prev + 1;
                 });
-            }, 3500);
+            }, 1500);
             return () => clearInterval(spotInterval);
         }
 
         if (phase === 'title') {
             const timer = setTimeout(() => {
-                onFinish({ fullName: 'Traveller', preference: 'balanced', travelType: 'solo' });
-            }, 3000);
+            onFinish({ fullName: 'Traveller', preference: 'balanced', travelType: 'solo' });
+            }, 1000);
             return () => clearTimeout(timer);
         }
     }, [phase, onFinish]);
