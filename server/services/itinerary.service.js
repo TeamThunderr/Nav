@@ -344,16 +344,16 @@ function buildActivityDesc(poi, profile, citySpots, cityDisplayName) {
  * @param {object} intent - { city, start_date, end_date, travel_style, group_type, pace, ... }
  */
 async function generatePlanFromIntent(intent) {
+    const preferred_spots = intent.preferred_spots || [];
+    const excluded_spots = intent.excluded_spots || [];
+    const positional_overrides = intent.positional_overrides || [];
     const {
         city,
         start_date,
         end_date,
-        preferred_spots = [],
-        excluded_spots = [],
         food_preference,
         pace,
         budget,
-        positional_overrides = []
     } = intent;
 
     const userProfile = intent.userProfile || null;
@@ -450,7 +450,9 @@ async function generatePlanFromIntent(intent) {
     const weather = simulateWeather(matchedCity);
     const transit = simulateTransit(matchedCity);
 
-    console.log(`[ItineraryService] Weather for ${matchedCity}: ${weather.conditions}, Rain: ${weather.rainP}`);
+    // Guard against potential corrupted weather object
+    const rainVal = typeof weather.rainP === 'number' ? weather.rainP : parseFloat(weather.rainP) || 0;
+    console.log(`[ItineraryService] Weather for ${matchedCity}: ${weather.conditions}, Rain: ${rainVal}`);
 
     // â”€â”€ Filter exclusions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     let filteredPOIs = workingPOIs.filter(p =>

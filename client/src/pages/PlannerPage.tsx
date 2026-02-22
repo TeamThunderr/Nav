@@ -260,7 +260,7 @@ export default function PlannerPage() {
 
             let plan: Itinerary;
             if (profile?.destination) {
-                plan = await api.generateAIPlan(profile) as Itinerary;
+                plan = await api.generatePlan(profile) as Itinerary;
             } else {
                 const updatedIntent = { ...currentIntent, city: cityName };
                 plan = await api.generatePlan(updatedIntent) as Itinerary;
@@ -307,6 +307,25 @@ export default function PlannerPage() {
         setIsTabLoading(false);
     };
 
+    const [chatWidth, setChatWidth] = useState(480);
+    const [isResizing, setIsResizing] = useState(false);
+
+    useEffect(() => {
+        if (!isResizing) return;
+        const handleMouseMove = (e: MouseEvent) => {
+            const newWidth = window.innerWidth - e.clientX;
+            if (newWidth > 320 && newWidth < 800) setChatWidth(newWidth);
+        };
+        const handleMouseUp = () => setIsResizing(false);
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
+        return () => {
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleMouseUp);
+        };
+    }, [isResizing]);
+
+    // -- App Logic Continued --
     const handleAddPlace = (placeName: string) => {
         if (!itinerary) return;
         const newAct: Activity = {
@@ -354,6 +373,10 @@ export default function PlannerPage() {
                 className={`icp-header ${mode === 'explore' ? 'icp-header--compact' : ''}`}
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
+                style={{
+                    paddingRight: chatOpen ? `${chatWidth + 24}px` : '24px',
+                    transition: isResizing ? 'none' : 'padding-right 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                }}
             >
                 <div className="icp-header-left">
                     <button className="icp-back" onClick={() => navigate('/')} title="Back">
@@ -364,7 +387,21 @@ export default function PlannerPage() {
 
                 <div className="icp-mode-toggle">
                     <button className={`icp-mode-btn ${mode === 'planning' ? 'icp-mode-btn--active' : ''}`} onClick={() => setMode('planning')}>Planning</button>
-                    <button className={`icp-mode-btn ${mode === 'explore' ? 'icp-mode-btn--active' : ''}`} onClick={() => setMode('explore')}>Explore</button>
+                    <button
+                        className={`icp-mode-btn ${mode === 'explore' ? 'icp-mode-btn--active' : ''}`}
+                        onClick={() => setMode('explore')}
+                        disabled={mode === 'planning'}
+                        style={{
+                            opacity: mode === 'planning' ? 0.5 : 1,
+                            cursor: mode === 'planning' ? 'not-allowed' : 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px'
+                        }}
+                    >
+                        {mode === 'planning' && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0110 0v4" /></svg>}
+                        Explore
+                    </button>
                 </div>
 
                 <div className="icp-header-right">
@@ -390,7 +427,7 @@ export default function PlannerPage() {
                                     boxShadow: '0 4px 20px rgba(0,201,255,0.3)', flexShrink: 0,
                                 }}
                             >
-                                Confirm Plan
+                                Confirm & Pay
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                             </motion.button>
                         </>
@@ -399,7 +436,7 @@ export default function PlannerPage() {
             </motion.header>
 
             {/* ══ BODY ══════════════════════════════════════════════ */}
-            <div className="icp-body">
+            <div className="icp-body" style={{ transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)' }}>
                 <div className="icp-pane-container">
                     <AnimatePresence mode="popLayout">
                         {mode === 'planning' ? (
@@ -463,27 +500,120 @@ export default function PlannerPage() {
                                     </div>
                                 </motion.aside>
 
-                                <motion.div className="icp-planning-right">
+                                <motion.div className="icp-planning-right" style={{ position: 'relative', overflow: 'hidden' }}>
                                     <ItineraryMap activities={currentActivities} center={itinerary.center} hoveredId={hoveredId} onMarkerHover={setHoveredId} mode="planning" />
                                     <div className="icp-mini-map-overlay" />
+
+                                    <AnimatePresence>
+                                        {chatOpen && (
+                                            <motion.div
+                                                initial={{ x: '100%' }}
+                                                animate={{ x: 0 }}
+                                                exit={{ x: '100%' }}
+                                                transition={{ type: 'spring', damping: 30, stiffness: 200 }}
+                                                style={{
+                                                    position: 'absolute',
+                                                    top: 0, right: 0, bottom: 0, left: 0,
+                                                    background: 'rgba(8, 11, 18, 0.98)',
+                                                    backdropFilter: 'blur(20px)',
+                                                    zIndex: 100,
+                                                    display: 'flex',
+                                                    flexDirection: 'column'
+                                                }}
+                                            >
+                                                <div style={{ padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                        <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#00c9ff' }} />
+                                                        <span style={{ fontWeight: 800, fontSize: '11px', letterSpacing: '0.1em', color: '#fff', textTransform: 'uppercase' }}>Intelligence Hub</span>
+                                                    </div>
+                                                    <button onClick={() => setChatOpen(false)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer' }}>
+                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M18 6L6 18M6 6l12 12" /></svg>
+                                                    </button>
+                                                </div>
+                                                <div style={{ flex: 1, overflow: 'hidden' }}>
+                                                    <ChatSidebar onUpdatePlan={handleUpdatePlan} currentIntent={currentIntent} itinerary={itinerary} />
+                                                </div>
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+
+                                    {!chatOpen && (
+                                        <button
+                                            onClick={() => setChatOpen(true)}
+                                            style={{
+                                                position: 'absolute', bottom: '32px', right: '32px',
+                                                width: '56px', height: '56px', borderRadius: '50%',
+                                                background: 'linear-gradient(135deg, #00c9ff, #0072ff)', color: 'white',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                boxShadow: '0 8px 32px rgba(0,201,255,0.4)', border: 'none',
+                                                zIndex: 50, cursor: 'pointer'
+                                            }}
+                                        >
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" /></svg>
+                                        </button>
+                                    )}
                                 </motion.div>
                             </motion.div>
                         ) : (
                             <motion.div key="explore" className="icp-pane-container" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                                 <div className="icp-explore-map">
-                                    <ItineraryMap activities={currentActivities} center={itinerary.center} hoveredId={hoveredId} onMarkerHover={setHoveredId} mode="explore" />
+                                    <ItineraryMap
+                                        key={`explore-map-${itinerary.days.length}`}
+                                        activities={itinerary.days.flatMap(d => d.activities)}
+                                        center={itinerary.center}
+                                        hoveredId={hoveredId}
+                                        onMarkerHover={setHoveredId}
+                                        mode="explore"
+                                    />
                                 </div>
-                                <motion.div className="icp-explore-drawer" initial={{ y: '80%' }} animate={{ y: 0 }}>
-                                    <div className="icp-drawer-handle" />
-                                    <ItineraryTimeline key={activeDay} activities={currentActivities} hoveredId={hoveredId} onHover={setHoveredId} onEdit={setEditingActivity} mode="explore" />
+                                <motion.div className="icp-explore-drawer" initial={{ y: '100%' }} animate={{ y: 0 }} style={{ overflowY: 'auto', maxHeight: '65%' }}>
+                                    <div style={{ position: 'sticky', top: 0, background: 'rgba(10,15,28,0.98)', zIndex: 10, padding: '12px 24px 12px', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                                        <div className="icp-drawer-handle" style={{ marginBottom: 8 }} />
+                                        <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', opacity: 0.7 }}>🗺 Full Trip Expedition</h3>
+                                        <div style={{ fontSize: '11px', opacity: 0.4, marginTop: '4px' }}>{itinerary.days.length} Days • {itinerary.days.flatMap(d => d.activities).length} Attractions</div>
+                                    </div>
+                                    {itinerary.days.map((day) => (
+                                        <div key={day.label} style={{ marginBottom: '8px' }}>
+                                            <div style={{ padding: '14px 24px 6px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                <div style={{ height: '1px', flex: 1, background: 'rgba(255,255,255,0.06)' }} />
+                                                <span style={{ fontSize: '10px', fontWeight: 900, opacity: 0.5, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{day.label} — {day.date}</span>
+                                                <div style={{ height: '1px', flex: 1, background: 'rgba(255,255,255,0.06)' }} />
+                                            </div>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '0 16px' }}>
+                                                {day.activities.map((act, idx) => {
+                                                    const catColors: Record<string, string> = { attraction: '#00c9ff', food: '#34d399', transit: '#fbbf24', hotel: '#f472b6' };
+                                                    const color = catColors[act.category] ?? '#00c9ff';
+                                                    return (
+                                                        <div
+                                                            key={act.id}
+                                                            onClick={() => setHoveredId(act.id)}
+                                                            style={{
+                                                                display: 'flex', alignItems: 'center', gap: '12px',
+                                                                padding: '10px 14px', borderRadius: '10px',
+                                                                background: hoveredId === act.id ? `${color}18` : 'rgba(255,255,255,0.03)',
+                                                                border: `1px solid ${hoveredId === act.id ? `${color}44` : 'rgba(255,255,255,0.05)'}`,
+                                                                cursor: 'pointer', transition: 'all 0.25s ease'
+                                                            }}
+                                                        >
+                                                            <div style={{ width: 28, height: 28, borderRadius: '50%', background: color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 900, color: '#fff', flexShrink: 0 }}>{idx + 1}</div>
+                                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                                <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{act.name}</div>
+                                                                <div style={{ fontSize: '11px', opacity: 0.4, marginTop: 2 }}>{act.time} · {act.duration}</div>
+                                                            </div>
+                                                            <span style={{ fontSize: '10px', fontWeight: 800, color, textTransform: 'uppercase', flexShrink: 0 }}>{act.category}</span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    ))}
+                                    <div style={{ height: 40 }} />
                                 </motion.div>
                             </motion.div>
                         )}
                     </AnimatePresence>
                 </div>
             </div>
-
-
 
             <AnimatePresence>
                 {showToast && (
@@ -505,42 +635,7 @@ export default function PlannerPage() {
                 )
             }
 
-            {/* Chat FAB & Sidebar */}
-            <button
-                className="icp-chat-fab"
-                onClick={() => setChatOpen(!chatOpen)}
-                style={{
-                    position: 'fixed', right: '32px', bottom: '120px',
-                    width: '56px', height: '56px', borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #00c9ff, #0072ff)', color: 'white',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    boxShadow: '0 8px 32px rgba(0,201,255,0.5)', border: 'none',
-                    zIndex: 3000, cursor: 'pointer'
-                }}
-            >
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    {chatOpen ? (
-                        <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" />
-                    ) : (
-                        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" strokeLinecap="round" strokeLinejoin="round" />
-                    )}
-                </svg>
-            </button>
-
-            {
-                chatOpen && (
-                    <div style={{ position: 'fixed', right: 0, top: 0, bottom: 0, width: '400px', background: '#07090f', borderLeft: '1px solid rgba(255,255,255,0.1)', zIndex: 1000 }}>
-                        <div style={{ padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-                            <span style={{ fontWeight: 800 }}>AI Travel Assistant</span>
-                        </div>
-                        <ChatSidebar
-                            onUpdatePlan={handleUpdatePlan}
-                            currentIntent={currentIntent}
-                            itinerary={itinerary}
-                        />
-                    </div>
-                )
-            }
+            {/* Modal for adding places */}
 
             {
                 isChangeModalOpen && (

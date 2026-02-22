@@ -56,6 +56,9 @@ export const api = {
     generatePlan: (body: object) =>
         apiFetch('/api/itinerary/generate-plan', { method: 'POST', body: JSON.stringify(body) }),
 
+    generateAIPlan: (body: object) =>
+        apiFetch('/api/itinerary/ai-plan', { method: 'POST', body: JSON.stringify(body) }),
+
     aiReplan: (body: object) =>
         apiFetch('/api/simulation/ai-replan', { method: 'POST', body: JSON.stringify(body) }),
 

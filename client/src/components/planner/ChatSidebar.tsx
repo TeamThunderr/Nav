@@ -173,9 +173,10 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
                         onChange={e => setQuery(e.target.value)}
                         onKeyDown={e => e.key === 'Enter' && handleSend()}
                         disabled={isLoading}
+                        autoFocus
                     />
                     <button className="ics-send" onClick={() => handleSend()} disabled={isLoading || !query.trim()}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                             <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                     </button>
@@ -213,55 +214,96 @@ export default function ChatSidebar({ onUpdatePlan, initialQuery = '', currentIn
                     50% { opacity: 1; transform: scale(1.1); }
                 }
 
-                .ics-footer { padding: 16px 24px 24px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-                .ics-suggestions { display: flex; overflow-x: auto; gap: 8px; margin-bottom: 16px; scrollbar-width: none; }
+                .ics-footer {
+                    padding: 24px 24px 52px; /* Significantly elevated for accessibility */
+                    background: rgba(8, 11, 18, 0.85);
+                    backdrop-filter: blur(24px);
+                    -webkit-backdrop-filter: blur(24px);
+                    border-top: 1px solid rgba(255, 255, 255, 0.1);
+                    z-index: 100;
+                    margin-top: auto;
+                }
+                .ics-suggestions {
+                    display: flex;
+                    overflow-x: auto;
+                    gap: 10px;
+                    margin-bottom: 20px;
+                    scrollbar-width: none;
+                    padding: 4px 2px;
+                }
                 .ics-suggestions::-webkit-scrollbar { display: none; }
                 .ics-chip {
                     flex-shrink: 0;
-                    padding: 6px 14px;
-                    border-radius: 20px;
+                    padding: 8px 16px;
+                    border-radius: 12px;
                     background: rgba(255, 255, 255, 0.04);
                     border: 1px solid rgba(255, 255, 255, 0.08);
-                    color: var(--muted);
+                    color: rgba(255, 255, 255, 0.6);
                     font-size: 11px;
+                    font-weight: 700;
                     cursor: pointer;
                     white-space: nowrap;
-                    transition: all 0.2s;
+                    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
                 }
-                .ics-chip:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.15); color: var(--text); }
+                .ics-chip:hover {
+                    background: rgba(0, 201, 255, 0.08);
+                    border-color: rgba(0, 201, 255, 0.2);
+                    color: var(--accent);
+                    transform: translateY(-2px);
+                }
 
                 .ics-input-wrap {
                     display: flex;
                     align-items: center;
                     gap: 12px;
-                    background: rgba(255, 255, 255, 0.04);
+                    background: rgba(255, 255, 255, 0.03);
                     border: 1px solid rgba(255, 255, 255, 0.08);
-                    border-radius: 14px;
-                    padding: 4px 6px 4px 16px;
+                    border-radius: 18px;
+                    padding: 6px 6px 6px 18px;
+                    transition: all 0.3s;
+                    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.15);
+                }
+                .ics-input-wrap:focus-within {
+                    border-color: rgba(0, 201, 255, 0.3);
+                    box-shadow: 0 0 20px rgba(0, 201, 255, 0.1), inset 0 2px 4px rgba(0, 0, 0, 0.1);
                 }
                 .ics-input-wrap input {
                     flex: 1;
                     height: 48px;
                     background: none;
                     border: none;
-                    color: var(--text);
+                    color: #fff;
                     font-size: 14px;
+                    font-weight: 500;
                 }
+                .ics-input-wrap input::placeholder { color: rgba(255, 255, 255, 0.25); }
                 .ics-input-wrap input:focus { outline: none; }
+
                 .ics-send {
-                    width: 40px;
-                    height: 40px;
-                    border-radius: 10px;
-                    background: var(--accent);
+                    width: 48px;
+                    height: 48px;
+                    border-radius: 14px;
+                    background: linear-gradient(135deg, #00c9ff 0%, #0072ff 100%);
                     color: #fff;
                     border: none;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     cursor: pointer;
-                    transition: all 0.15s;
+                    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                    box-shadow: 0 4px 12px rgba(0, 201, 255, 0.2);
+                    flex-shrink: 0;
                 }
-                .ics-send:disabled { opacity: 0.5; background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+                .ics-send:hover:not(:disabled) {
+                    transform: scale(1.04);
+                    box-shadow: 0 8px 20px rgba(0, 201, 255, 0.35);
+                }
+                .ics-send:active:not(:disabled) { transform: scale(0.96); }
+                .ics-send:disabled {
+                    opacity: 0.2;
+                    background: rgba(255, 255, 255, 0.1);
+                    box-shadow: none;
+                }
             `}</style>
         </div>
     );

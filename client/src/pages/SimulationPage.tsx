@@ -846,7 +846,7 @@ export default function SimulationPage() {
                                 onEditSpot={setSpotEditing}
                             />
                         </div>
-                    </nav>
+                    </div>
 
                     <VersionHistory versions={versions} />
                 </aside>

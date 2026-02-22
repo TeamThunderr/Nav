@@ -123,10 +123,6 @@ export default function LandingPage() {
             <main className="landing-main">
                 <div className="hero-wrapper">
 
-                    <div className="hero-tag">
-                        <span className="tag-dot" />
-                        Real-time adaptive travel intelligence
-                    </div>
 
                     <h1 className="hero-title">
                         Your trip,{' '}
