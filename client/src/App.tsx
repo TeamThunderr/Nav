@@ -5,6 +5,8 @@ import SimulationPage from './pages/SimulationPage';
 import DemoPanel from './pages/DemoPanel';
 import DashboardPage from './pages/DashboardPage';
 import ProfilePage from './pages/ProfilePage';
+import BookingPage from './pages/BookingPage';
+import BookingDetailsPage from './pages/BookingDetailsPage';
 
 export default function App() {
     return (
@@ -27,6 +29,10 @@ export default function App() {
 
                 {/* Profile Page */}
                 <Route path="/profile" element={<ProfilePage />} />
+
+                {/* Booking Flow */}
+                <Route path="/booking" element={<BookingPage />} />
+                <Route path="/booking/details" element={<BookingDetailsPage />} />
 
                 {/* Legacy redirect */}
                 <Route path="/planner" element={<Navigate to="/" replace />} />

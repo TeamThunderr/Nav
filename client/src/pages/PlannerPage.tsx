@@ -7,6 +7,7 @@ import ItineraryTimeline from '../components/planner/ItineraryTimeline';
 import ItineraryMap from '../components/planner/ItineraryMap';
 import ConfirmBar from '../components/planner/ConfirmBar';
 import EditActivityModal, { parseDurationMins, parseTimeMins, formatTimeMins } from '../components/planner/EditActivityModal';
+import ChatBot from '../components/planner/ChatBot';
 
 export default function PlannerPage() {
     const navigate = useNavigate();
@@ -122,6 +123,7 @@ export default function PlannerPage() {
             )}
 
             <TravelLoader isVisible={isTabLoading} message="Recalibrating itinerary for selected date" />
+            <ChatBot />
         </div>
     );
 }
