@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useMemo, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import type { Activity } from '../../data/mockItinerary';
+import type { Activity, Day } from '../../data/mockItinerary';
 import PlacePopup from '../planner/PlacePopup';
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
@@ -36,6 +36,20 @@ export default function SimulationMap({
     const [popupActivity, setPopupActivity] = useState<Activity | null>(null);
     const [popupIndex, setPopupIndex] = useState<number>(1);
 
+    // Calculate global sequence and flatten activities with day info
+    const flatActivities = useMemo(() => {
+        let globalIdx = 0;
+        return allDays.flatMap((day: Day, dIdx: number) =>
+            day.activities.map((act: Activity) => ({
+                ...act,
+                dayIndex: dIdx,
+                globalNumber: ++globalIdx,
+                isCurrentDay: dIdx === activeDayIdx,
+                localIdx: day.activities.indexOf(act)
+            }))
+        );
+    }, [allDays, activeDayIdx]);
+
     // Init map once
     useEffect(() => {
         if (!containerRef.current || mapRef.current) return;
@@ -44,7 +58,7 @@ export default function SimulationMap({
         const map = new mapboxgl.Map({
             container: containerRef.current,
             style: 'mapbox://styles/mapbox/dark-v11',
-            center: [80.2707, 13.0827] as [number, number], // Default to Chennai coords if none provided
+            center: [80.2707, 13.0827] as [number, number],
             zoom: 11.5,
             pitch: 35,
             attributionControl: false,
@@ -77,25 +91,25 @@ export default function SimulationMap({
                 const baseColor = CAT_COLOR[act.category] ?? '#22D3EE';
 
                 // Color logic
-                const markerColor = disrupted ? '#F87171' : baseColor;
+                const markerColor = isDisrupted ? '#F87171' : baseColor;
 
                 const el = document.createElement('div');
                 el.className = 'travault-map-pin';
-                if (active) el.classList.add('travault-map-pin--hovered');
+                if (isActive) el.classList.add('travault-map-pin--hovered');
 
                 el.style.setProperty('--pin-color', markerColor);
-                if (done) el.style.opacity = '0.35';
-                if (disrupted) el.style.zIndex = '10';
+                if (isDone) el.style.opacity = '0.35';
+                if (isDisrupted) el.style.zIndex = '10';
 
                 const inner = document.createElement('div');
                 inner.className = 'travault-map-pin-inner';
 
                 // Show caution icon if disrupted, otherwise number
-                if (disrupted) {
+                if (isDisrupted) {
                     inner.innerHTML = '⚠';
                     inner.style.fontSize = '16px';
                 } else {
-                    inner.textContent = String(idx + 1);
+                    inner.textContent = String(act.globalNumber);
                 }
 
                 el.appendChild(inner);
@@ -106,13 +120,13 @@ export default function SimulationMap({
 
                 el.addEventListener('click', () => {
                     setPopupActivity(act);
-                    setPopupIndex(idx + 1);
+                    setPopupIndex(act.globalNumber);
                 });
 
                 markersRef.current.push(marker);
             });
 
-            // 4. Update Route Line (Active Day only for clarity, but could be whole trip)
+            // 4. Update Route Line (active day only)
             const routeData: GeoJSON.Feature<GeoJSON.LineString> = {
                 type: 'Feature', properties: {},
                 geometry: { type: 'LineString', coordinates: currentDayCoords as number[][] },
@@ -167,7 +181,7 @@ export default function SimulationMap({
                 });
             } else if (currentDayCoords.length > 1) {
                 const bounds = currentDayCoords.reduce(
-                    (b, c) => b.extend(c as [number, number]),
+                    (b: mapboxgl.LngLatBounds, c: number[]) => b.extend(c as [number, number]),
                     new mapboxgl.LngLatBounds(currentDayCoords[0] as [number, number], currentDayCoords[0] as [number, number])
                 );
                 map.fitBounds(bounds, { padding: 80, maxZoom: 13, duration: 1500 });
@@ -180,11 +194,18 @@ export default function SimulationMap({
         } else {
             map.once('load', () => { sourceAddedRef.current = true; draw(); });
         }
-    }, [flatActivities, activeIdx, rainMode, activeDayIdx]);
+    }, [flatActivities, activeIdx, rainMode, activeDayIdx, disruptedIds]);
 
     return (
         <div className="sim-map-wrap">
             <div ref={containerRef} className="sim-map" />
+            {popupActivity && (
+                <PlacePopup
+                    activity={popupActivity}
+                    index={popupIndex}
+                    onClose={() => setPopupActivity(null)}
+                />
+            )}
         </div>
     );
 }

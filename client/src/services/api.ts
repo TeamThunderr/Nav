@@ -67,15 +67,4 @@ export const api = {
 
     getCityData: (city: string) =>
         apiFetch(`/api/itinerary/city-data/${city}`),
-=========
-    parseIntent: (body: { transcript: string; previousIntent?: any }) => apiFetch('/api/intent/parse', { method: 'POST', body: JSON.stringify(body) }),
-    chatWithAssistant: (body: { message: string; context?: any }) => apiFetch('/api/intent/chat', { method: 'POST', body: JSON.stringify(body) }),
-    generatePlan: (body: object) => apiFetch('/api/itinerary/generate-plan', { method: 'POST', body: JSON.stringify(body) }),
-    getCityData: (city: string) => apiFetch(`/api/itinerary/city-data/${city}`),
-    /** AI Travel Planner — Ollama-powered, personalized by full user profile */
-    generateAIPlan: (body: object) => apiFetch('/api/itinerary/ai-plan', { method: 'POST', body: JSON.stringify(body) }),
-    /** TRAVAULT Smart Planner — geographic clusters, weather & budget-aware */
-    generateSmartPlan: (intent: SmartPlanIntent) => apiFetch('/api/intent/smart-plan', { method: 'POST', body: JSON.stringify(intent) }),
->>>>>>>>> Temporary merge branch 2
 };
-

@@ -105,6 +105,7 @@ export default function PlannerPage() {
     const [activeDay, setActiveDay] = useState(0);
     const [isTabLoading, setIsTabLoading] = useState(false);
     const [hoveredId, setHoveredId] = useState<string | null>(null);
+    const [exploreDayIdx, setExploreDayIdx] = useState(0);
     const [isChangeModalOpen, setIsChangeModalOpen] = useState(false);
     const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
     const [chatOpen, setChatOpen] = useState(false);
@@ -427,7 +428,7 @@ export default function PlannerPage() {
                                     boxShadow: '0 4px 20px rgba(0,201,255,0.3)', flexShrink: 0,
                                 }}
                             >
-                                Confirm & Pay
+                                Confirm Plan
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                             </motion.button>
                         </>
@@ -564,50 +565,126 @@ export default function PlannerPage() {
                                         hoveredId={hoveredId}
                                         onMarkerHover={setHoveredId}
                                         mode="explore"
+                                        onTourEnd={() => navigate('/simulation')}
                                     />
                                 </div>
                                 <motion.div className="icp-explore-drawer" initial={{ y: '100%' }} animate={{ y: 0 }} style={{ overflowY: 'auto', maxHeight: '65%' }}>
                                     <div style={{ position: 'sticky', top: 0, background: 'rgba(10,15,28,0.98)', zIndex: 10, padding: '12px 24px 12px', backdropFilter: 'blur(12px)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                                        <div className="icp-drawer-handle" style={{ marginBottom: 8 }} />
-                                        <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', opacity: 0.7 }}>🗺 Full Trip Expedition</h3>
-                                        <div style={{ fontSize: '11px', opacity: 0.4, marginTop: '4px' }}>{itinerary.days.length} Days • {itinerary.days.flatMap(d => d.activities).length} Attractions</div>
-                                    </div>
-                                    {itinerary.days.map((day) => (
-                                        <div key={day.label} style={{ marginBottom: '8px' }}>
-                                            <div style={{ padding: '14px 24px 6px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                                <div style={{ height: '1px', flex: 1, background: 'rgba(255,255,255,0.06)' }} />
-                                                <span style={{ fontSize: '10px', fontWeight: 900, opacity: 0.5, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{day.label} — {day.date}</span>
-                                                <div style={{ height: '1px', flex: 1, background: 'rgba(255,255,255,0.06)' }} />
-                                            </div>
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '0 16px' }}>
-                                                {day.activities.map((act, idx) => {
-                                                    const catColors: Record<string, string> = { attraction: '#00c9ff', food: '#34d399', transit: '#fbbf24', hotel: '#f472b6' };
-                                                    const color = catColors[act.category] ?? '#00c9ff';
-                                                    return (
-                                                        <div
-                                                            key={act.id}
-                                                            onClick={() => setHoveredId(act.id)}
-                                                            style={{
-                                                                display: 'flex', alignItems: 'center', gap: '12px',
-                                                                padding: '10px 14px', borderRadius: '10px',
-                                                                background: hoveredId === act.id ? `${color}18` : 'rgba(255,255,255,0.03)',
-                                                                border: `1px solid ${hoveredId === act.id ? `${color}44` : 'rgba(255,255,255,0.05)'}`,
-                                                                cursor: 'pointer', transition: 'all 0.25s ease'
-                                                            }}
-                                                        >
-                                                            <div style={{ width: 28, height: 28, borderRadius: '50%', background: color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 900, color: '#fff', flexShrink: 0 }}>{idx + 1}</div>
-                                                            <div style={{ flex: 1, minWidth: 0 }}>
-                                                                <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{act.name}</div>
-                                                                <div style={{ fontSize: '11px', opacity: 0.4, marginTop: 2 }}>{act.time} · {act.duration}</div>
-                                                            </div>
-                                                            <span style={{ fontSize: '10px', fontWeight: 800, color, textTransform: 'uppercase', flexShrink: 0 }}>{act.category}</span>
-                                                        </div>
-                                                    );
-                                                })}
+                                        <div className="icp-drawer-handle" style={{ marginBottom: 12 }} />
+
+                                        {/* Day Pill Navbar */}
+                                        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', overflowX: 'auto', scrollbarWidth: 'none', padding: '4px 0' }}>
+                                            {itinerary.days.map((day, idx) => (
+                                                <button
+                                                    key={idx}
+                                                    onClick={() => setExploreDayIdx(idx)}
+                                                    style={{
+                                                        padding: '8px 16px',
+                                                        borderRadius: '20px',
+                                                        border: '1px solid',
+                                                        borderColor: exploreDayIdx === idx ? '#00c9ff' : 'rgba(255,255,255,0.1)',
+                                                        background: exploreDayIdx === idx ? 'rgba(0, 201, 255, 0.15)' : 'rgba(255,255,255,0.05)',
+                                                        color: exploreDayIdx === idx ? '#00c9ff' : 'rgba(255,255,255,0.6)',
+                                                        fontSize: '12px',
+                                                        fontWeight: 800,
+                                                        whiteSpace: 'nowrap',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.3s ease'
+                                                    }}
+                                                >
+                                                    {day.label}
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <h3 style={{ margin: 0, fontSize: '13px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', opacity: 0.8 }}>
+                                                {itinerary.days[exploreDayIdx]?.label} Expedition
+                                            </h3>
+                                            <div style={{ fontSize: '11px', opacity: 0.4 }}>
+                                                {itinerary.days[exploreDayIdx]?.activities.length} Local Spots
                                             </div>
                                         </div>
-                                    ))}
-                                    <div style={{ height: 40 }} />
+                                    </div>
+
+                                    {/* Hierarchical Activity List for selected day */}
+                                    <div style={{ padding: '8px 16px 40px' }}>
+                                        <div style={{ position: 'relative' }}>
+                                            {/* Connecting line */}
+                                            <div style={{ position: 'absolute', left: '30px', top: '20px', bottom: '20px', width: '2px', background: 'linear-gradient(to bottom, transparent, rgba(0, 201, 255, 0.2), transparent)' }} />
+
+                                            {itinerary.days[exploreDayIdx]?.activities.map((act, idx) => {
+                                                const catColors: Record<string, string> = { attraction: '#00c9ff', food: '#34d399', transit: '#fbbf24', hotel: '#f472b6' };
+                                                const color = catColors[act.category] ?? '#00c9ff';
+                                                const isHovered = hoveredId === act.id;
+
+                                                return (
+                                                    <div
+                                                        key={act.id}
+                                                        onClick={() => setHoveredId(act.id)}
+                                                        style={{
+                                                            position: 'relative',
+                                                            display: 'flex',
+                                                            alignItems: 'flex-start',
+                                                            gap: '20px',
+                                                            padding: '16px',
+                                                            borderRadius: '16px',
+                                                            background: isHovered ? 'rgba(255,255,255,0.04)' : 'transparent',
+                                                            border: '1px solid',
+                                                            borderColor: isHovered ? 'rgba(255,255,255,0.08)' : 'transparent',
+                                                            cursor: 'pointer',
+                                                            transition: 'all 0.3s ease',
+                                                            marginBottom: '4px'
+                                                        }}
+                                                    >
+                                                        {/* Number Node */}
+                                                        <div style={{
+                                                            width: 32,
+                                                            height: 32,
+                                                            borderRadius: '50%',
+                                                            background: isHovered ? color : 'rgba(255,255,255,0.05)',
+                                                            border: `2px solid ${isHovered ? '#fff' : 'rgba(255,255,255,0.1)'}`,
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            justifyContent: 'center',
+                                                            fontSize: '11px',
+                                                            fontWeight: 900,
+                                                            color: isHovered ? '#fff' : 'rgba(255,255,255,0.4)',
+                                                            flexShrink: 0,
+                                                            zIndex: 1,
+                                                            boxShadow: isHovered ? `0 0 12px ${color}66` : 'none'
+                                                        }}>
+                                                            {idx + 1}
+                                                        </div>
+
+                                                        {/* Content */}
+                                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                                                                <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: isHovered ? '#fff' : 'rgba(255,255,255,0.8)', transition: 'color 0.3s' }}>
+                                                                    {act.name}
+                                                                </h4>
+                                                                <span style={{ fontSize: '10px', fontWeight: 800, color, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '2px 6px', borderRadius: '4px', background: `${color}15` }}>
+                                                                    {act.category}
+                                                                </span>
+                                                            </div>
+                                                            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.4)', marginTop: 4, fontWeight: 500 }}>
+                                                                {act.time} • {act.duration}
+                                                            </div>
+                                                            {isHovered && (
+                                                                <motion.p
+                                                                    initial={{ opacity: 0, height: 0 }}
+                                                                    animate={{ opacity: 1, height: 'auto' }}
+                                                                    style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)', marginTop: 10, lineHeight: 1.5, margin: '10px 0 0' }}
+                                                                >
+                                                                    {act.description}
+                                                                </motion.p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
                                 </motion.div>
                             </motion.div>
                         )}

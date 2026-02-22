@@ -26,9 +26,17 @@ interface Props {
     hoveredId: string | null;
     onMarkerHover: (id: string | null) => void;
     mode?: 'planning' | 'explore';
+    onTourEnd?: () => void;
 }
 
-export default function ItineraryMap({ activities, center, hoveredId, onMarkerHover, mode = 'planning' }: Props) {
+export default function ItineraryMap({
+    activities,
+    center,
+    hoveredId,
+    onMarkerHover,
+    mode = 'planning',
+    onTourEnd
+}: Props) {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<mapboxgl.Map | null>(null);
     const markersRef = useRef<mapboxgl.Marker[]>([]);
@@ -130,6 +138,11 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
                 padding: { top: 120, bottom: 280, left: 120, right: 120 },
                 duration: 4000, pitch: 35, bearing: 0, essential: true
             });
+
+            // Signal end of tour
+            if (onTourEnd) {
+                setTimeout(onTourEnd, 4500); // Give time for the final animation to finish
+            }
         };
 
         runTour();
