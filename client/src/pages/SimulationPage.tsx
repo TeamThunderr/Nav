@@ -928,7 +928,7 @@ export default function SimulationPage() {
                                 demoUnlocked={demoUnlocked}
                             />
                         </div>
-                    </nav>
+                    </div>
                 </aside>
 
                 {/* ── Map ── */}
