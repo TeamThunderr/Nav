@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import IntroSequence from '../components/IntroSequence';
 import MapboxBackground from '../components/MapboxBackground';
 import TravelLoader from '../components/TravelLoader';
-import TripWizard from '../components/TripWizard';
-import TripSearchBar, { TripSearchData } from '../components/TripSearchBar';
+import TripWizard, { WizardProfile } from '../components/TripWizard';
 import { api } from '../services/api';
 
 // ── Feature icons (duotone style) ──────────────────────────────
@@ -54,16 +53,6 @@ const FEATURES = [
     },
 ];
 
-// ── Intent type ─────────────────────────────────────────────────
-interface TripIntent {
-    city: string | null;
-    start_date: string | null;
-    end_date: string | null;
-    group_type: string | null;
-    travel_style: string | null;
-    confidence: number;
-}
-
 // ── Main Landing Page ───────────────────────────────────────────
 // Module-level flag: resets on every browser refresh, persists during SPA nav
 let _introShown = false;
@@ -78,39 +67,7 @@ export default function LandingPage() {
     const [loadingMsg, setLoadingMsg] = useState('');
     const [error, setError] = useState('');
 
-    // ── Core generate from TripSearchBar structured data ─────────────────
-    const runGenerate = async (data: TripSearchData) => {
-        setError('');
-        setIsLoading(true);
-        try {
-            setLoadingMsg('🗺️ Building your itinerary…');
-            const intent: TripIntent = {
-                city: data.city,
-                start_date: data.start_date,
-                end_date: data.end_date,
-                group_type: data.group_type,
-                travel_style: data.travel_style,
-                confidence: 1.0,
-                ...({ pace: data.pace, budget: data.budget, travellers: data.travellers } as any),
-            };
-            const plan = await api.generatePlan(intent);
-            const queryStr = `${data.city} · ${data.numDays} nights · ${data.travel_style} · ${data.group_type}`;
-            sessionStorage.setItem('travault_query', queryStr);
-            sessionStorage.setItem('travault_intent', JSON.stringify(intent));
-            sessionStorage.setItem('travault_plan', JSON.stringify(plan));
-            navigate('/itinerary');
-        } catch (err: any) {
-            console.error('[LandingPage] Failed to generate plan:', err);
-            setError(err?.message?.includes('not found')
-                ? `City not found. Try: Chennai, Ooty, Jaipur, Mumbai…`
-                : 'Something went wrong. Make sure the server and Ollama are running.'
-            );
-        } finally {
-            setIsLoading(false);
-            setLoadingMsg('');
-        }
-    };
-
+    // Onboarding finish handler
     const handleOnboardingFinish = (data: any) => {
         sessionStorage.setItem('onboarding_complete', 'true');
         sessionStorage.setItem('travault_profile', JSON.stringify(data));
@@ -183,16 +140,31 @@ export default function LandingPage() {
                         that adapts to weather, crowds &amp; delays in real-time.
                     </p>
 
-                    {/* ── Premium Trip Search Bar ───────────────────────────────────── */}
-                    <TripSearchBar
-                        onGenerate={runGenerate}
+                    <TripWizard
+                        onGenerate={async (profile: WizardProfile) => {
+                            setError('');
+                            setIsLoading(true);
+                            try {
+                                setLoadingMsg('🧠 Personalising your plan…');
+                                const plan = await api.generateAIPlan(profile);
+
+                                sessionStorage.setItem('travault_query', profile.destination);
+                                sessionStorage.setItem('travault_intent', JSON.stringify(profile));
+                                sessionStorage.setItem('travault_plan', JSON.stringify(plan));
+                                navigate('/itinerary');
+                            } catch (err: any) {
+                                console.error('[LandingPage] AI plan generation failed:', err);
+                                setError('Could not generate your plan. Please ensure the server and Ollama are running.');
+                            } finally {
+                                setIsLoading(false);
+                            }
+                        }}
                         isLoading={isLoading}
-                        loadingMsg={loadingMsg}
                     />
-                    {error && <p className="input-error" style={{ textAlign: 'center', marginTop: 8 }}>⚠ {error}</p>}
+                    {error && <p className="input-error" style={{ textAlign: 'center', marginTop: 16 }}>⚠ {error}</p>}
 
                     {/* Duotone Feature Cards */}
-                    <div className="feature-grid">
+                    <div className="feature-grid" style={{ marginTop: '40px' }}>
                         {FEATURES.map(f => (
                             <div key={f.label} className="feature-card">
                                 <div className="feature-icon">{f.icon}</div>

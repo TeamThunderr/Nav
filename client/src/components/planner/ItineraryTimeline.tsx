@@ -16,6 +16,9 @@ const CAT_COLOR: Record<string, string> = {
     food: '#34d399',
     transit: '#fbbf24',
     hotel: '#f472b6',
+    cultural: '#a78bfa',
+    nature: '#4ade80',
+    shopping: '#fb923c',
 };
 
 const container: Variants = {
@@ -31,7 +34,22 @@ export default function ItineraryTimeline({ activities, hoveredId, onHover, onEd
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
     if (!activities.length) {
-        return <div className="itl-empty">No activities for this day.</div>;
+        return (
+            <div className="itl-empty" style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                gap: 12, padding: '60px 40px', textAlign: 'center'
+            }}>
+                <span style={{ fontSize: 36 }}>🤖</span>
+                <div style={{ color: 'rgba(255,255,255,0.7)', fontWeight: 700, fontSize: 15 }}>
+                    No activities generated for this day
+                </div>
+                <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 13, maxWidth: 320, lineHeight: 1.6 }}>
+                    The AI may have truncated its response. Click&nbsp;
+                    <strong style={{ color: '#00c9ff' }}>Refresh&nbsp;AI&nbsp;Plan</strong>&nbsp;
+                    in the top bar to regenerate the full itinerary.
+                </div>
+            </div>
+        );
     }
 
     const isExplore = mode === 'explore';

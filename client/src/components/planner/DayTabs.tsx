@@ -11,6 +11,9 @@ const CATEGORY_ICONS: Record<string, string> = {
     food: '🍽️',
     transit: '🚌',
     hotel: '🏨',
+    cultural: '🏛️',
+    nature: '🌿',
+    shopping: '🛍️',
 };
 
 export { CATEGORY_ICONS };

@@ -1,7 +1,8 @@
-﻿import { useEffect, useRef } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import type { Activity } from '../../data/mockItinerary';
+import PlacePopup from './PlacePopup';
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string;
 
@@ -32,8 +33,10 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
     const mapRef = useRef<mapboxgl.Map | null>(null);
     const markersRef = useRef<mapboxgl.Marker[]>([]);
     const popupRef = useRef<mapboxgl.Popup | null>(null);
+    const sourceAddedRef = useRef<boolean>(false);
 
     const isExplore = mode === 'explore';
+    const [popupActivity, setPopupActivity] = useState<Activity | null>(null);
     const [popupIndex, setPopupIndex] = useState<number>(1);
 
     // Initial Map Setup
@@ -100,7 +103,6 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
                 bearing: 30
             });
         } else if (!isExplore) {
-            // Planning mode: keep a stable overview
             const coords = activities.map(a => a.coords);
             const bounds = new mapboxgl.LngLatBounds();
             coords.forEach(c => bounds.extend(c as [number, number]));
@@ -113,13 +115,12 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
                 bearing: -5
             });
         } else {
-            // Explore mode: slightly tighter bounds
             const coords = activities.map(a => a.coords);
             const bounds = new mapboxgl.LngLatBounds();
             coords.forEach(c => bounds.extend(c as [number, number]));
 
             map.fitBounds(bounds, {
-                padding: { top: 100, bottom: 260, left: 100, right: 100 }, // Leave room for bottom drawer
+                padding: { top: 100, bottom: 260, left: 100, right: 100 },
                 duration: 1800,
                 maxZoom: 14,
                 pitch: 45,
@@ -128,88 +129,73 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
         }
     }, [activities, hoveredId, isExplore]);
 
-    // Draw Markers
+    // Draw Markers and Route
     useEffect(() => {
         const map = mapRef.current;
         if (!map) return;
 
         const drawMarkers = () => {
-            // Remove old markers
             markersRef.current.forEach(m => m.remove());
             markersRef.current = [];
 
-        activities.forEach((act, idx) => {
-            const color = CAT_COLOR[act.category] ?? '#00c9ff';
-            const isHovered = hoveredId === act.id;
+            activities.forEach((act, idx) => {
+                const color = CAT_COLOR[act.category] ?? '#00c9ff';
+                const isHovered = hoveredId === act.id;
 
-            const el = document.createElement('div');
-            el.className = `imap-pin ${isHovered ? 'imap-pin--active' : ''} ${isExplore ? 'imap-pin--pulse' : ''}`;
+                const el = document.createElement('div');
+                el.className = `imap-pin ${isHovered ? 'imap-pin--active' : ''} ${isExplore ? 'imap-pin--pulse' : ''}`;
+                el.dataset.id = act.id;
 
-            // Add pulse scale animation for explore mode
-            if (isExplore) {
-                el.animate([
-                    { boxShadow: `0 0 0 0px ${color}66` },
-                    { boxShadow: `0 0 0 15px ${color}00` }
-                ], {
-                    duration: 3000,
-                    iterations: Infinity
-                });
-            }
+                if (isExplore) {
+                    el.animate([
+                        { boxShadow: `0 0 0 0px ${color}66` },
+                        { boxShadow: `0 0 0 15px ${color}00` }
+                    ], {
+                        duration: 3000,
+                        iterations: Infinity
+                    });
+                }
 
-            el.style.cssText = `
-                width: 32px; height: 32px; border-radius: 50%;
-                background: ${isExplore ? color : 'rgba(255,255,255,0.05)'};
-                border: 2px solid ${isExplore ? '#fff' : 'rgba(255,255,255,0.2)'};
-                box-shadow: ${isHovered ? `0 0 24px ${color}` : '0 4px 12px rgba(0,0,0,0.4)'};
-                display: flex; align-items: center; justify-content: center;
-                font-size: 11px; font-weight: 900; color: #fff;
-                cursor: ${isExplore ? 'pointer' : 'default'}; 
-                transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-                transform: ${isHovered ? 'scale(1.2) translateY(-6px)' : 'scale(1)'};
-                z-index: ${isHovered ? 100 : 1};
-                backdrop-filter: ${isExplore ? 'none' : 'blur(4px)'};
-            `;
-            el.textContent = String(idx + 1);
+                el.style.cssText = `
+                    width: 32px; height: 32px; border-radius: 50%;
+                    background: ${isExplore ? color : 'rgba(255,255,255,0.05)'};
+                    border: 2px solid ${isExplore ? '#fff' : 'rgba(255,255,255,0.2)'};
+                    box-shadow: ${isHovered ? `0 0 24px ${color}` : '0 4px 12px rgba(0,0,0,0.4)'};
+                    display: flex; align-items: center; justify-content: center;
+                    font-size: 11px; font-weight: 900; color: #fff;
+                    cursor: ${isExplore ? 'pointer' : 'default'}; 
+                    transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+                    transform: ${isHovered ? 'scale(1.2) translateY(-6px)' : 'scale(1)'};
+                    z-index: ${isHovered ? 100 : 1};
+                    backdrop-filter: ${isExplore ? 'none' : 'blur(4px)'};
+                `;
+                el.textContent = String(idx + 1);
 
-            if (isExplore) {
-                el.onmouseenter = () => onMarkerHover(act.id);
-                el.onmouseleave = () => onMarkerHover(null);
-                el.onclick = () => {
-                    popupRef.current?.remove();
-                    const popup = new mapboxgl.Popup({
-                        offset: 16,
-                        closeButton: false,
-                        className: 'icp-popup'
-                    })
-                        .setLngLat(act.coords as [number, number])
-                        .setHTML(`
-                        <div style="padding:16px; background:rgba(13, 17, 28, 0.9); backdrop-filter:blur(12px); color:white; border-radius:12px; border:1px solid rgba(255,255,255,0.1); box-shadow:0 12px 32px rgba(0,0,0,0.5); width:240px;">
-                            <div style="font-size:10px; font-weight:700; color:#00c9ff; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;">${CAT_LABEL[act.category]}</div>
-                            <div style="font-size:14px; font-weight:700; margin-bottom:4px;">${act.name}</div>
-                            <div style="font-size:11px; color:rgba(255,255,255,0.6); line-height:1.4;">${act.description}</div>
-                        </div>
-                    `)
-                        .addTo(map);
-                    popupRef.current = popup;
-                };
-            }
+                if (isExplore) {
+                    el.onmouseenter = () => onMarkerHover(act.id);
+                    el.onmouseleave = () => onMarkerHover(null);
+                    el.onclick = () => {
+                        setPopupActivity(act);
+                        setPopupIndex(idx + 1);
+                    };
+                }
 
-            const marker = new mapboxgl.Marker({ element: el })
-                .setLngLat(act.coords as [number, number])
-                .addTo(map);
+                const marker = new mapboxgl.Marker({ element: el })
+                    .setLngLat(act.coords as [number, number])
+                    .addTo(map);
 
-            markersRef.current.push(marker);
-        });
-
-        // Add Route
-        const routeId = 'itinerary-route';
-        const routeData = {
-            type: 'Feature',
-            properties: {},
-            geometry: { type: 'LineString', coordinates: activities.map(a => a.coords) }
+                markersRef.current.push(marker);
+            });
         };
 
         const drawRoute = () => {
+            const routeId = 'itinerary-route';
+            const routeData = {
+                type: 'Feature',
+                properties: {},
+                geometry: { type: 'LineString', coordinates: activities.map(a => a.coords) }
+            };
+
             if (map.getSource(routeId)) {
                 (map.getSource(routeId) as mapboxgl.GeoJSONSource).setData(routeData as any);
             } else {
@@ -232,26 +218,38 @@ export default function ItineraryMap({ activities, center, hoveredId, onMarkerHo
         if (map.isStyleLoaded()) {
             sourceAddedRef.current = true;
             drawMarkers();
+            drawRoute();
         } else {
             map.once('load', () => {
                 sourceAddedRef.current = true;
                 drawMarkers();
+                drawRoute();
             });
         }
-    }, [activities]);
+    }, [activities, isExplore]);
 
-    // ── 2. Update Hover Classes without recreating markers ──────────────
+    // Update Hover Classes without recreating markers
     useEffect(() => {
         markersRef.current.forEach(marker => {
             const el = marker.getElement();
-            const id = Number(el.dataset.id);
-            if (id === hoveredId) {
+            const id = el.dataset.id;
+            const isHovered = id === hoveredId;
+            const act = activities.find(a => a.id === id);
+            const color = act ? (CAT_COLOR[act.category] ?? '#00c9ff') : '#00c9ff';
+
+            if (isHovered) {
                 el.classList.add('travault-map-pin--hovered');
+                el.style.transform = 'scale(1.2) translateY(-6px)';
+                el.style.boxShadow = `0 0 24px ${color}`;
+                el.style.zIndex = '100';
             } else {
                 el.classList.remove('travault-map-pin--hovered');
+                el.style.transform = 'scale(1)';
+                el.style.boxShadow = '0 4px 12px rgba(0,0,0,0.4)';
+                el.style.zIndex = '1';
             }
         });
-    }, [hoveredId]);
+    }, [hoveredId, activities]);
 
     return (
         <div style={{ position: 'relative', width: '100%', height: '100%' }}>

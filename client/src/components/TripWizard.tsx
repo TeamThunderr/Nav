@@ -61,8 +61,24 @@ function formatDate(str: string) {
 // ── Step indicator ────────────────────────────────────────────────────
 const STEPS = ['From', 'To', 'Dates', 'Details'];
 
+// ── Profile shape passed on generate ─────────────────────────────────────
+export interface WizardProfile {
+    destination: string;
+    departure_city: string;
+    start_date: string;
+    end_date: string;
+    days: number;
+    travel_type: string;
+    budget_level: string;
+    accommodation: string;
+    transport: string;
+    food_preference: string;
+    interests: string[];
+    pace: string;
+}
+
 interface Props {
-    onGenerate: (query: string) => void;
+    onGenerate: (profile: WizardProfile) => void;
     isLoading: boolean;
 }
 
@@ -92,9 +108,23 @@ export default function TripWizard({ onGenerate, isLoading }: Props) {
             const nights = dateTo && dateFrom
                 ? Math.max(1, Math.round((new Date(dateTo).getTime() - new Date(dateFrom).getTime()) / 86400000))
                 : 3;
-            const interestStr = interests.length ? `, interests: ${interests.join(', ')}` : '';
-            const query = `${travelType} trip from ${from} to ${to}, ${nights} nights from ${formatDate(dateFrom)} to ${formatDate(dateTo)}, ${budget} budget${interestStr}`;
-            onGenerate(query);
+            // Map Wizard budget labels to AI planner levels
+            const budgetMap: Record<string, string> = { Budget: 'low', Balanced: 'medium', Premium: 'high' };
+            const profile: WizardProfile = {
+                destination: to,
+                departure_city: from,
+                start_date: dateFrom,
+                end_date: dateTo,
+                days: nights,
+                travel_type: travelType.toLowerCase(),
+                budget_level: budgetMap[budget] || 'medium',
+                accommodation: budget === 'Premium' ? 'luxury' : budget === 'Budget' ? 'budget' : 'standard',
+                transport: budget === 'Budget' ? 'public' : 'ride-share',
+                food_preference: 'mixed',
+                interests,
+                pace: 'balanced',
+            };
+            onGenerate(profile);
         }
     };
 

@@ -1,4 +1,5 @@
 const itineraryService = require('../services/itinerary.service');
+const aiPlannerService = require('../services/ai-planner.service');
 
 // ── Standard CRUD ─────────────────────────────────────────────
 
@@ -78,6 +79,24 @@ async function generatePlanHandler(req, res) {
     }
 }
 
+/**
+ * POST /api/itinerary/ai-plan
+ * Body: full user profile from TripWizard
+ * Uses Ollama to generate a personalized itinerary with budget/pace/type rules.
+ */
+async function generateAIPlanHandler(req, res) {
+    try {
+        if (!req.body.destination) {
+            return res.status(400).json({ error: 'destination is required' });
+        }
+        const result = await aiPlannerService.generateAIPlan(req.body);
+        res.status(200).json(result);
+    } catch (err) {
+        console.error('[itinerary.controller/ai-plan]', err.message);
+        res.status(500).json({ error: err.message || 'AI plan generation failed' });
+    }
+}
+
 async function getCityDataHandler(req, res) {
     try {
         const { city } = req.params;
@@ -97,4 +116,5 @@ module.exports = {
     confirmTripHandler,
     generatePlanHandler,
     getCityDataHandler,
+    generateAIPlanHandler,
 };
