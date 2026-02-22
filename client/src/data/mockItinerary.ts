@@ -1,4 +1,34 @@
 // Shared mock-data types and generator for the planner
+
+export type TransportMode = 'walk' | 'auto' | 'bus' | 'taxi' | 'car';
+
+/** km estimate for each mode's "sweet spot" upper-distance threshold */
+const MODE_THRESHOLDS: Record<string, [number, TransportMode][]> = {
+    // [maxDistKm, mode] — first match wins
+    budget: [[0.8, 'walk'], [3.5, 'bus'], [12, 'bus'], [Infinity, 'bus']],
+    luxury: [[0.5, 'walk'], [2, 'taxi'], [8, 'taxi'], [Infinity, 'car']],
+    explorer: [[1.2, 'walk'], [4, 'auto'], [10, 'auto'], [Infinity, 'bus']],
+    default: [[0.8, 'walk'], [3, 'auto'], [10, 'auto'], [Infinity, 'taxi']],
+};
+
+function haversineKm(a: [number, number], b: [number, number]): number {
+    const R = 6371;
+    const dLat = ((b[1] - a[1]) * Math.PI) / 180;
+    const dLon = ((b[0] - a[0]) * Math.PI) / 180;
+    const lat1 = (a[1] * Math.PI) / 180;
+    const lat2 = (b[1] * Math.PI) / 180;
+    const s = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.asin(Math.sqrt(s));
+}
+
+function pickTransport(distKm: number, style: string): TransportMode {
+    const thresholds = MODE_THRESHOLDS[style] ?? MODE_THRESHOLDS['default'];
+    for (const [maxDist, mode] of thresholds) {
+        if (distKm <= maxDist) return mode;
+    }
+    return 'taxi';
+}
+
 export interface Activity {
     id: string;
     time: string;
@@ -9,6 +39,10 @@ export interface Activity {
     duration: string; // e.g. "2 hrs"
     nearby_food?: string[];
     nearby_accommodation?: string[];
+    /** Suggested mode of transport from this activity to the next one */
+    transport_to_next?: TransportMode;
+    /** Estimated travel time to next spot in minutes */
+    travel_mins_to_next?: number;
     weather_sensitive?: boolean;
     crowd_sensitivity?: number;
     best_time?: string;
@@ -110,9 +144,34 @@ export const ALTERNATIVE_PLACES: Record<string, Omit<Activity, 'id' | 'time'>[]>
     ]
 };
 
-export function generateItinerary(query: string, startDate?: string): { cityName: string; center: [number, number]; days: Day[] } {
+export function enrichActivitiesWithTransport(activities: Activity[], style: string): Activity[] {
+    return activities.map((a, ai) => {
+        const next = activities[ai + 1];
+        let transport_to_next: TransportMode | undefined;
+        let travel_mins_to_next: number | undefined;
+
+        if (next) {
+            const distKm = haversineKm(a.coords, next.coords);
+            transport_to_next = pickTransport(distKm, style);
+            // Rough speed estimates (km/h): walk=5, auto=20, bus=18, taxi=30, car=40
+            const speeds: Record<TransportMode, number> = {
+                walk: 5, auto: 20, bus: 18, taxi: 30, car: 40,
+            };
+            travel_mins_to_next = Math.round((distKm / speeds[transport_to_next]) * 60);
+        }
+
+        return { ...a, transport_to_next, travel_mins_to_next };
+    });
+}
+
+export function generateItinerary(
+    query: string,
+    startDate?: string,
+    travelStyle?: string,
+): { cityName: string; center: [number, number]; days: Day[] } {
     const key = detectCity(query);
     const seed = CITY_SEEDS[key];
+    const style = travelStyle ?? 'default';
 
     // Parse date or default to today
     const base = startDate ? new Date(startDate) : new Date();
@@ -120,11 +179,17 @@ export function generateItinerary(query: string, startDate?: string): { cityName
     const days: Day[] = seed.days.map((acts, di) => {
         const d = new Date(base);
         d.setDate(d.getDate() + di);
+
+        const activities = enrichActivitiesWithTransport(
+            acts.map((a, ai) => ({ ...a, id: `mock-${di}-${ai}-${Date.now()}` })),
+            style
+        );
+
         return {
             label: `Day ${di + 1}`,
             date: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
             fullDate: d.toISOString().split('T')[0],
-            activities: acts.map((a, ai) => ({ ...a, id: `mock-${di}-${ai}-${Date.now()}` })),
+            activities,
         };
     });
 

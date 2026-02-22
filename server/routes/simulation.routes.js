@@ -7,5 +7,6 @@ const simulationController = require('../controllers/simulation.controller');
 
 router.post('/run', simulationController.runSimulation);
 router.get('/sample', simulationController.getSampleItinerary);
+router.post('/ai-replan', simulationController.aiReplan);
 
 module.exports = router;

@@ -64,3 +64,16 @@ export interface ItineraryVersion {
     disruptionType: DisruptionType;
     snapshot: Activity[];       // full ordered list at time of accept
 }
+
+// ── End-of-Day Review ────────────────────────────────────────────────────────
+// Captured at the end of each day and persisted to sessionStorage.
+
+export interface EndOfDayReview {
+    dayIndex: number;           // 0-based
+    dayLabel: string;           // e.g. "Day 1"
+    rating: number;             // 1–5 stars
+    notes: string;
+    changeRequested: boolean;   // did user request changes to next day?
+    submittedAt: string;        // ISO timestamp
+}
+
