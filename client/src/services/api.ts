@@ -48,6 +48,9 @@ export const api = {
     aiReplan: (body: object) =>
         apiFetch('/api/simulation/ai-replan', { method: 'POST', body: JSON.stringify(body) }),
 
+    getResilienceScore: (body: { activities: any[]; context?: any }) =>
+        apiFetch('/api/simulation/score', { method: 'POST', body: JSON.stringify(body) }),
+
     getCityData: (city: string) =>
         apiFetch(`/api/itinerary/city-data/${city}`),
 };

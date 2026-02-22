@@ -222,9 +222,9 @@ async function aiReplan(req, res) {
         const pending = activities.slice(activeActIdx);
         const done = activities.slice(0, activeActIdx);
 
-        // Build the activity list for the prompt
+        // Build the activity list for the prompt — including coords for spatial optimization
         const activityList = pending.map((a, i) =>
-            `${i + 1}. [${a.id}] ${a.time} | ${a.name} | ${a.category} | ${a.duration || '1 hr'}`
+            `${i + 1}. [${a.id}] ${a.time} | ${a.name} | ${a.category} | ${a.duration || '1 hr'} | Coords: [${a.coords?.[0]}, ${a.coords?.[1]}]`
         ).join('\n');
 
         const prompt = `
@@ -241,10 +241,12 @@ Upcoming activities to reorder:
 ${activityList}
 
 Your task:
-- Suggest the best order for the upcoming activities to minimise the impact of this disruption.
+- Suggest the best order for the upcoming activities to minimise the impact of this disruption AND optimise the geographic route.
+- Use the coordinates provided to minimize backtracking and total travel distance.
 - For weather=rain or weather: put indoor activities (food, hotel) before outdoor (attraction).
 - For transit_delay or late_start: keep the natural flow but acknowledge the shift.
 - For crowd_report: move the crowded spot later in the day if possible.
+- Priority: Keep higher-weight activities (if implied) and ensure the day ends logically.
 - Give a concise human-friendly reason (1-2 sentences) and a short explanation (2-3 sentences).
 - Return ONLY valid JSON. No other text.
 
@@ -333,4 +335,28 @@ JSON format:
     }
 }
 
-module.exports = { getSampleItinerary, runSimulation, aiReplan };
+/**
+ * POST /api/simulation/score
+ * Body: { activities: Activity[], context?: object }
+ */
+async function getScore(req, res) {
+    try {
+        const { activities = [], context = {} } = req.body || {};
+        if (!activities.length) {
+            return res.json({ score: 0, breakdown: [] });
+        }
+
+        // Calculate risk per activity
+        const risks = activities.map((act) => calculateRisk(act, context));
+
+        // Score the itinerary
+        const { score, breakdown } = scoreItinerary({ activities }, risks);
+
+        res.json({ score, breakdown });
+    } catch (err) {
+        console.error('[SimulationController] getScore Error:', err);
+        res.status(500).json({ error: err.message });
+    }
+}
+
+module.exports = { getSampleItinerary, runSimulation, aiReplan, getScore };

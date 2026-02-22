@@ -54,7 +54,7 @@ export default function MapboxBackground() {
 
         const map = new mapboxgl.Map({
             container: el,
-            style: 'mapbox://styles/mapbox/navigation-night-v1',
+            style: 'mapbox://styles/mapbox/dark-v11',
             center: TOUR[0].center,
             zoom: TOUR[0].zoom,
             pitch: TOUR[0].pitch,

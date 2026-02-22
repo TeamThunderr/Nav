@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import type { Activity } from '../../data/mockItinerary';
+import type { Activity, Day } from '../../data/mockItinerary';
 import type { DisruptionEvent } from '../../data/tripControl.types';
-
 interface Props {
-    activities: Activity[];
+    activities: Activity[];         // current active day activities
+    allDays?: Day[];                // for universal stimulation
+    activeDayIdx: number;
     activeActIdx: number;          // activities[0..activeActIdx-1] are done
     rainMode: boolean;
     hasActivePendingProposal: boolean;
     onDisruption: (event: DisruptionEvent) => void;
     onRainToggle: (val: boolean) => void;
+    onUnlockAll?: () => void;
 }
 
 function makeId() { return Math.random().toString(36).slice(2, 9); }
@@ -16,18 +18,31 @@ function nowISO() { return new Date().toISOString(); }
 
 export default function DisruptionPanel({
     activities,
+    allDays,
+    activeDayIdx,
     activeActIdx,
     rainMode,
     hasActivePendingProposal,
     onDisruption,
     onRainToggle,
+    onUnlockAll,
 }: Props) {
     // Only upcoming (pending) activities can be crowd-reported
     const pendingActivities = activities.slice(activeActIdx);
+
+    // Flatten all upcoming activities across all days for universal targeting 
+    // BUT user now wants it scoped to the CURRENT viewed day in the dropdown
+    const allPendingActivities = allDays
+        ? allDays[activeDayIdx]?.activities.map((act) => ({
+            ...act,
+            dayLabel: allDays[activeDayIdx].label,
+            isInteractive: true // We already know they are interactive if we are looking at them in demo/simulation context
+        })) ?? []
+        : pendingActivities;
     const firstActivityTime = activities[0]?.time ?? '09:00 AM';
     const [lateStart, setLateStart] = useState('09:45');
     const [transitDrift, setTransitDrift] = useState(25);
-    const [crowdActId, setCrowdActId] = useState<string>(pendingActivities[0]?.id ?? '');
+    const [crowdActId, setCrowdActId] = useState<string>(allPendingActivities[0]?.id ?? '');
     const [showLateForm, setShowLateForm] = useState(false);
     const [showTransitForm, setShowTransitForm] = useState(false);
     const [showCrowdForm, setShowCrowdForm] = useState(false);
@@ -172,14 +187,16 @@ export default function DisruptionPanel({
                             value={crowdActId}
                             onChange={e => setCrowdActId(e.target.value)}
                         >
-                            {pendingActivities.length === 0 && (
+                            {allPendingActivities.length === 0 && (
                                 <option disabled>All activities completed</option>
                             )}
-                            {pendingActivities.map(a => (
-                                <option key={a.id} value={a.id}>{a.time} — {a.name}</option>
+                            {allPendingActivities.map((a: any) => (
+                                <option key={a.id} value={a.id}>
+                                    {a.dayLabel ? `${a.dayLabel}: ` : ''}{a.time} — {a.name}
+                                </option>
                             ))}
                         </select>
-                        {pendingActivities.length === 0 && (
+                        {allPendingActivities.length === 0 && (
                             <p className="dp-form-hint" style={{ color: '#f87171' }}>No upcoming activities to report.</p>
                         )}
                         <button
@@ -201,6 +218,22 @@ export default function DisruptionPanel({
                     {rainMode ? '🌧 Rain Active' : '☀ Simulate Rain'}
                 </button>
             </div>
+
+            {/* ── Demo: Unlock All ── */}
+            {onUnlockAll && (
+                <div className="dp-trigger-wrap" style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                    <button
+                        className="dp-trigger-btn"
+                        style={{ background: 'rgba(0, 201, 255, 0.1)', borderColor: 'rgba(0, 201, 255, 0.3)', color: '#00c9ff' }}
+                        onClick={onUnlockAll}
+                    >
+                        🔓 Unlock All Days (Demo)
+                    </button>
+                    <p className="dp-form-hint" style={{ marginTop: '6px', textAlign: 'center' }}>
+                        Removes all locks & enables editing for every spot
+                    </p>
+                </div>
+            )}
         </div>
     );
 }

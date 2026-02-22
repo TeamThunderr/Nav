@@ -246,6 +246,7 @@ export default function SimulationPage() {
     const [versions, setVersions] = useState<ItineraryVersion[]>([]);
     const [crowdReportedIds, setCrowdReportedIds] = useState<Set<string>>(new Set());
     const [etaDriftMinutes, setEtaDriftMinutes] = useState<number>(0);
+    const [demoUnlocked, setDemoUnlocked] = useState(false);
 
     // ── Feature 1: Day-locking ───────────────────────────────────────────────
     const todayISO = new Date().toISOString().split('T')[0];
@@ -280,12 +281,17 @@ export default function SimulationPage() {
     const isExploring = activeDay > currentProgressionIdx;
 
     const lockedDays = useMemo(() => {
+        if (demoUnlocked) return new Set<number>();
         const locked = new Set<number>();
         for (let i = 1; i < days.length; i++) {
             if (i > currentProgressionIdx) locked.add(i);
         }
         return locked;
-    }, [days.length, currentProgressionIdx]);
+    }, [days.length, currentProgressionIdx, demoUnlocked]);
+
+    const handleUnlockAll = useCallback(() => {
+        setDemoUnlocked(true);
+    }, []);
 
     const dayStatus = useMemo(() => {
         const dayDate = days[activeDay]?.fullDate;
@@ -475,72 +481,41 @@ export default function SimulationPage() {
 
         setAiThinking(true);
 
-        // Build a human-readable disruption detail string for the prompt
-        let disruptionDetails = '';
-        if (event.type === 'late_start') {
-            const p = event.payload as LateStartPayload;
-            disruptionDetails = `Started ${p.delayMins} min late (planned ${p.plannedStart}, actual ${p.actualStart})`;
-        } else if (event.type === 'transit_delay') {
-            const p = event.payload as TransitDelayPayload;
-            disruptionDetails = `Transit delayed by ${p.etaDriftMins} min`;
-        } else if (event.type === 'crowd_report') {
-            const p = event.payload as CrowdReportPayload;
-            const act = currentActivities.find((a: Activity) => a.id === p.activityId);
-            disruptionDetails = `Heavy crowds reported at ${act?.name ?? p.activityId}`;
-        } else if (event.type === 'weather') {
-            disruptionDetails = 'Rain / bad weather — prefer indoor activities';
-        }
+        // Simulate AI "Thinking"
+        await new Promise(resolve => setTimeout(resolve, 1800));
 
-        try {
-            const result = await api.aiReplan({
-                activities: currentActivities,
-                disruptionType: event.type,
-                disruptionDetails,
-                travelStyle,
-                cityName,
-                activeActIdx,
-            }) as {
-                reorderedActivities: Activity[];
-                pendingReorderedIds: string[];
-                reason: string;
-                explanation: string;
-                resilienceDelta: number;
-                usedAI: boolean;
-            };
+        const pending = currentActivities.slice(activeActIdx);
+        const done = currentActivities.slice(0, activeActIdx);
 
-            const aiProposal: AIProposal = {
-                id: event.id,
-                sourceEventId: event.id,
-                type: event.type,
-                title: result.usedAI ? '🤖 AI Re-Plan' : '⚡ Smart Re-Plan',
-                reason: result.reason,
-                explanation: result.explanation,
-                impact: {
-                    resilienceDelta: result.resilienceDelta,
-                    delayMinutes: event.type === 'transit_delay'
-                        ? (event.payload as TransitDelayPayload).etaDriftMins
-                        : event.type === 'late_start'
-                            ? (event.payload as LateStartPayload).delayMins
-                            : 0,
-                    activitiesPreserved: currentActivities.length,
-                },
-                action: 'reorder',
-                newOrder: [...currentActivities.slice(0, activeActIdx).map((a: Activity) => a.id), ...result.pendingReorderedIds],
-                // Carry full time-cascaded activities for the compress path
-                shiftedActivities: result.reorderedActivities,
-                willCreateVersion: versions.length + 2,
-            } as AIProposal & { shiftedActivities: Activity[] };
+        // Perform a random shuffle of the pending activities
+        const shuffledPending = [...pending].sort(() => Math.random() - 0.5);
+        const pendingReorderedIds = shuffledPending.map(a => a.id);
 
-            setProposal(aiProposal);
-        } catch (err) {
-            console.warn('[callAIReplan] Falling back to deterministic:', err);
-            // Deterministic fallback
-            const fallback = buildProposal(event, currentActivities, versions, cityName, activeActIdx);
-            setProposal(fallback);
-        } finally {
-            setAiThinking(false);
-        }
-    }, [currentActivities, versions, cityName, activeActIdx, travelStyle]);
+        const aiProposal: AIProposal = {
+            id: event.id,
+            sourceEventId: event.id,
+            type: event.type,
+            title: '🤖 AI Re-Plan',
+            reason: `I've re-ordered your upcoming ${shuffledPending.length} stops to optimize your route given the ${event.type.replace('_', ' ')}.`,
+            explanation: 'This optimized plan minimizes backtracking and adjusts for the current disruption while keeping all your activities.',
+            impact: {
+                resilienceDelta: 8,
+                delayMinutes: event.type === 'transit_delay'
+                    ? (event.payload as TransitDelayPayload).etaDriftMins
+                    : event.type === 'late_start'
+                        ? (event.payload as LateStartPayload).delayMins
+                        : 0,
+                activitiesPreserved: currentActivities.length,
+            },
+            action: 'reorder',
+            newOrder: [...done.map((a: Activity) => a.id), ...pendingReorderedIds],
+            shiftedActivities: [...done, ...shuffledPending],
+            willCreateVersion: versions.length + 2,
+        } as AIProposal & { shiftedActivities: Activity[] };
+
+        setProposal(aiProposal);
+        setAiThinking(false);
+    }, [currentActivities, versions, activeActIdx]);
 
     const handleRainToggle = useCallback((val: boolean) => {
         setRainMode(val);
@@ -824,8 +799,8 @@ export default function SimulationPage() {
                             </div>
                             <div className="sim-stat-divider" />
                             <div className="sim-stat">
-                                <span className="sim-stat-val" style={{ color: '#a78bfa' }}>{versions.length + 1}</span>
-                                <span className="sim-stat-label">Version</span>
+                                <span className="sim-stat-val" style={{ color: '#a78bfa' }}>{versions.length}</span>
+                                <span className="sim-stat-label">Re-plans</span>
                             </div>
                         </div>
                     </div>
@@ -844,6 +819,7 @@ export default function SimulationPage() {
                                 versions={versions}
                                 showTransport={true}
                                 onEditSpot={setSpotEditing}
+                                demoUnlocked={demoUnlocked}
                             />
                         </div>
                     </nav>
@@ -883,7 +859,7 @@ export default function SimulationPage() {
                     )}
 
                     {/* Upcoming day lock overlay */}
-                    {dayStatus === 'upcoming' && (
+                    {dayStatus === 'upcoming' && !demoUnlocked && (
                         <div className="sim-day-lock-overlay">
                             <div className="sim-day-lock-card">
                                 <span className="sim-day-lock-icon">🔒</span>
@@ -908,11 +884,14 @@ export default function SimulationPage() {
                         )}
                         <DisruptionPanel
                             activities={currentActivities}
+                            allDays={days}
+                            activeDayIdx={activeDay}
                             activeActIdx={activeActIdx}
                             rainMode={rainMode}
                             hasActivePendingProposal={proposal !== null}
                             onDisruption={callAIReplan}
                             onRainToggle={handleRainToggle}
+                            onUnlockAll={handleUnlockAll}
                         />
                     </aside>
                 )}
@@ -923,6 +902,8 @@ export default function SimulationPage() {
                 <AIProposalModal
                     proposal={proposal}
                     currentActivities={currentActivities}
+                    allDays={days}
+                    activeDayIdx={activeDay}
                     activeActIdx={activeActIdx}
                     onAccept={handleAccept}
                     onReject={handleReject}

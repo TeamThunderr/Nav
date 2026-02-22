@@ -53,7 +53,7 @@ export default function SimulationMap({
 
         const map = new mapboxgl.Map({
             container: containerRef.current,
-            style: 'mapbox://styles/mapbox/navigation-night-v1',
+            style: 'mapbox://styles/mapbox/dark-v11',
             center: [80.2707, 13.0827] as [number, number], // Default to Chennai coords if none provided
             zoom: 11.5,
             pitch: 35,
