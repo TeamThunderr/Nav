@@ -21,6 +21,7 @@ import EndOfDayReviewModal from '../components/simulation/EndOfDayReviewModal';
 import SpotEditModal from '../components/simulation/SpotEditModal';
 import DemoControl from '../components/simulation/DemoControl';
 import ActivityDecisionModal from '../components/simulation/ActivityDecisionModal';
+import CelebrationView from '../components/simulation/CelebrationView';
 import { api } from '../services/api';
 
 // ── Toast notification type ───────────────────────────────────────────────────
@@ -377,14 +378,39 @@ export default function SimulationPage() {
         sessionStorage.setItem(`sim_trip_started_day${activeDay}`, 'true');
     }, [activeDay]);
 
+    const reconcileActivityCompletions = useCallback((currentTimeMins: number) => {
+        const acts = workingActivities.length > 0 ? workingActivities : (days[activeDay]?.activities ?? []);
+        if (acts.length < 2) return;
+
+        setCompletedIds(prev => {
+            const nextSet = new Set(prev);
+            let changed = false;
+            // Iterate up to acts.length - 1 to EXCLUDE the last activity from auto-completion
+            for (let i = 0; i < acts.length - 1; i++) {
+                const act = acts[i];
+                const nextAct = acts[i + 1];
+                const nextStartMins = timeToMinutes(nextAct.time);
+
+                if (currentTimeMins >= nextStartMins && !nextSet.has(act.id)) {
+                    nextSet.add(act.id);
+                    changed = true;
+                }
+            }
+            return changed ? nextSet : prev;
+        });
+    }, [activeDay, days, workingActivities]);
+
     const handleSync = useCallback(() => {
         const acts = workingActivities.length > 0 ? workingActivities : (days[activeDay]?.activities ?? []);
         if (acts.length === 0) return;
 
         const now = new Date();
         const effectiveMins = virtualTimeMins ?? (now.getHours() * 60 + now.getMinutes());
-        const firstStart = timeToMinutes(acts[0].time);
 
+        // Auto-complete activities we've already "passed"
+        reconcileActivityCompletions(effectiveMins);
+
+        const firstStart = timeToMinutes(acts[0].time);
         let msg = "";
 
         if (effectiveMins < firstStart) {
@@ -431,7 +457,7 @@ export default function SimulationPage() {
         setSyncResultMessage(msg);
         // Clear message after 4 seconds
         setTimeout(() => setSyncResultMessage(null), 4000);
-    }, [activeDay, days, virtualTimeMins, workingActivities, tripStartConfirmed]);
+    }, [activeDay, days, virtualTimeMins, workingActivities, tripStartConfirmed, reconcileActivityCompletions]);
 
     const handleTripStartDelay = useCallback((mins: number) => {
         setShowTripStartModal(false);
@@ -453,6 +479,7 @@ export default function SimulationPage() {
 
     // ── Feature 4: End-of-day review ─────────────────────────────────────────
     const [showEndOfDayReview, setShowEndOfDayReview] = useState(false);
+    const [showCelebration, setShowCelebration] = useState(false);
     const eodCheckedRef = useRef(false);
 
     const currentActivities = workingActivities.length > 0 ? workingActivities : (days[activeDay]?.activities ?? []);
@@ -471,8 +498,15 @@ export default function SimulationPage() {
     const handleEndOfDayReviewSubmit = useCallback((review: EndOfDayReview) => {
         if (isExploring) return; // Safety
         handleReviewSubmit(review); // Use the new centralized handler
+
+        setShowEndOfDayReview(false);
+        setShowCelebration(true);
+
         // If user requested changes, open the what-if panel
-        if (review.changeRequested) setShowWhatIf(true);
+        if (review.changeRequested) {
+            // Delay or sync with celebration view closing if needed
+            // For now, we trigger celebration as the primary climax
+        }
     }, [handleReviewSubmit, isExploring]);
 
     // ── Real-time journey tracking ────────────────────────────────────────────
@@ -490,6 +524,9 @@ export default function SimulationPage() {
 
             const now = new Date();
             const currentMins = virtualTimeMins ?? (now.getHours() * 60 + now.getMinutes());
+
+            // Auto-complete activities passed logically
+            reconcileActivityCompletions(currentMins);
 
             const acts = currentActivities;
             if (acts.length === 0) { setActiveActIdx(0); return; }
@@ -523,7 +560,7 @@ export default function SimulationPage() {
         calculateActiveIdx();
         const interval = setInterval(calculateActiveIdx, virtualTimeMins !== null ? 2000 : 30000);
         return () => clearInterval(interval);
-    }, [workingActivities, days, activeDay, dayStatus, currentActivities, virtualTimeMins, completedIds, decisionActivity]);
+    }, [workingActivities, days, activeDay, dayStatus, currentActivities, virtualTimeMins, completedIds, decisionActivity, reconcileActivityCompletions]);
 
     // Initialise/swap workingActivities when day changes
     useEffect(() => {
@@ -1059,6 +1096,14 @@ export default function SimulationPage() {
                     onEndWell={handleDecisionSuccess}
                     onDelay={handleDecisionDelay}
                     onClose={() => setDecisionActivity(null)}
+                />
+            )}
+            {/* ── Celebration View ─────────────────────────────────────────── */}
+            {showCelebration && (
+                <CelebrationView
+                    dayLabel={day?.label ?? `Day ${activeDay + 1}`}
+                    onClose={() => setShowCelebration(false)}
+                    isTripEnd={activeDay === days.length - 1}
                 />
             )}
         </div>
